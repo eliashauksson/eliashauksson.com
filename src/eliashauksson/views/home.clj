@@ -1,7 +1,8 @@
 (ns eliashauksson.views.home
-  (:require [eliashauksson.views.layout :as layout]))
+  (:require [eliashauksson.i18n :as i18n]
+            [eliashauksson.views.layout :as layout]))
 
-(defn hero []
+(defn hero [text]
   [:section.home-hero
    [:div.home-hero__overlay]
    [:div.home-hero__coords
@@ -9,9 +10,12 @@
     [:span "05:14 · ALT 3180 M"]]
    [:div.home-hero__content
     [:div.home-hero__eyebrow "— Fieschergletscher, before sunrise"]
-    [:p.intro "Hi there I'm Elías, an electrical engineering student."]]
-   [:div.home-hero__caption
-    "On the Fieschergletscher before sunrise, captured during a ski tour - Pixel 6"]])
+    [:p.intro (i18n/t text :home_intro)]]
+   [:div.home-hero__caption (i18n/t text :home_caption)]])
 
-(defn render []
-  (layout/page {:title "Home" :current-page :home} (hero)))
+(defn render [{:keys [text] :as context}]
+  (layout/page (assoc context
+                      :title (i18n/t text :home_title)
+                      :current-page :home
+                      :path "/home")
+               (hero text)))

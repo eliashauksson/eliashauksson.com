@@ -3,8 +3,10 @@
             [clojure.test :refer [deftest is testing]]
             [eliashauksson.views.layout :as layout]))
 
+(def ^:private text {:nav_home "Home label"})
+
 (defn- render [opts & content]
-  (apply layout/page opts content))
+  (apply layout/page (merge {:lang :en :text text :path "/home"} opts) content))
 
 (deftest renders-a-complete-document
   (let [html (render {:title "Test" :current-page :other} [:p "hello"])]
@@ -25,9 +27,26 @@
 
 (deftest marks-current-nav-link-active
   (is (str/includes? (render {:title "Home" :current-page :home})
-                     "<a class=\"active\" href=\"/home\">"))
-  (is (not (str/includes? (render {:title "X" :current-page :other})
-                          "class=\"active\""))))
+                     "<a class=\"active\" href=\"/home\">Home label</a>"))
+  (is (str/includes? (render {:title "X" :current-page :other})
+                     "<a href=\"/home\">Home label</a>")))
+
+(deftest localizes-the-shell
+  (let [html (render {:title "X" :current-page :home :lang :de
+                      :text {:nav_home "Start"}})]
+    (is (str/includes? html "<html lang=\"de\">"))
+    (is (str/includes? html "<a class=\"active\" href=\"/de/home\">Start</a>"))
+    (is (str/includes? html "<a href=\"/de/home\">Hauksson</a>"))))
+
+(deftest language-switcher-links-the-same-page
+  (testing "from English"
+    (let [html (render {:title "X" :current-page :other :path "/x"})]
+      (is (str/includes? html "<a class=\"active\" href=\"/x\" hreflang=\"en\">EN</a>"))
+      (is (str/includes? html "<a href=\"/de/x\" hreflang=\"de\">DE</a>"))))
+  (testing "from German"
+    (let [html (render {:title "X" :current-page :other :path "/x" :lang :de})]
+      (is (str/includes? html "<a href=\"/x\" hreflang=\"en\">EN</a>"))
+      (is (str/includes? html "<a class=\"active\" href=\"/de/x\" hreflang=\"de\">DE</a>")))))
 
 (deftest escapes-content
   (let [html (render {:title "<script>" :current-page :other} [:p "<b>x</b>"])]

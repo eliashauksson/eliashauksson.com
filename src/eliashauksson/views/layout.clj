@@ -1,21 +1,38 @@
 (ns eliashauksson.views.layout
   "The page shell shared by every public page: head, navbar, footer."
-  (:require [hiccup2.core :as h]))
+  (:require [clojure.string :as str]
+            [eliashauksson.i18n :as i18n]
+            [hiccup2.core :as h]))
 
 (def site-name "Elías Hauksson")
 
 (def nav-items
   "Navbar entries, in display order. New pages are added here as they are ported."
-  [{:page :home :label "Home" :href "/home"}])
+  [{:page :home :label-key :nav_home :path "/home"}])
 
-(defn- nav-link [current-page {:keys [page label href]}]
-  [:li [:a {:href href :class (when (= page current-page) "active")} label]])
+(defn- nav-link [{:keys [current-page lang text]} {:keys [page label-key path]}]
+  [:li [:a {:href (i18n/path lang path)
+            :class (when (= page current-page) "active")}
+        (i18n/t text label-key)]])
 
-(defn navbar [current-page]
+(defn- language-link
+  "Links to the page at `path` in `target` language."
+  [current-lang path target]
+  [:a {:href (i18n/path target path)
+       :hreflang (name target)
+       :class (when (= target current-lang) "active")}
+   (str/upper-case (name target))])
+
+(defn- language-switcher [{:keys [lang path]}]
+  [:li.language-switcher {:aria-label "Language"}
+   (interpose [:span {:aria-hidden "true"} "/"]
+              (map #(language-link lang path %) i18n/languages))])
+
+(defn navbar [{:keys [lang] :as opts}]
   [:nav.navbar
    [:div.navbar-inner
     [:div.logo
-     [:a {:href "/home"} "Hauksson"]
+     [:a {:href (i18n/path lang "/home")} "Hauksson"]
      [:span.logo__tag "EE · CH"]]
     [:button.nav-toggle {:type "button"
                          :aria-label "Toggle navigation"
@@ -23,7 +40,8 @@
                          :aria-controls "site-nav-links"}
      (repeat 3 [:span {:aria-hidden "true"}])]
     [:ul#site-nav-links.nav-right
-     (map #(nav-link current-page %) nav-items)]]])
+     (map #(nav-link opts %) nav-items)
+     (language-switcher opts)]]])
 
 (def footer
   [:footer.site-footer
@@ -34,20 +52,25 @@
 (defn page
   "Renders a full HTML document as a string.
 
-  `current-page` is a keyword matching a `nav-items` :page; it drives the
-  active nav link. The home page gets a transparent navbar and no footer."
-  [{:keys [title current-page]} & content]
+  Options:
+  - `:title`        shown after the site name
+  - `:current-page` keyword matching a `nav-items` :page; drives the active nav
+                    link. The home page gets a transparent navbar and no footer.
+  - `:path`         language-independent path of this page, e.g. \"/home\"; the
+                    language switcher links to it in each language.
+  - `:lang`, `:text` the page's language and its strings."
+  [{:keys [title current-page lang] :as opts} & content]
   (let [home? (= :home current-page)]
     (str "<!DOCTYPE html>\n"
          (h/html
-          [:html {:lang "en"}
+          [:html {:lang (name lang)}
            [:head
             [:meta {:charset "UTF-8"}]
             [:meta {:name "viewport" :content "width=device-width, initial-scale=1"}]
             [:title site-name " - " title]
             [:link {:rel "stylesheet" :href "/static/css/style.css"}]]
            [:body {:class (when home? "home-page")}
-            (navbar current-page)
+            (navbar opts)
             [:main.container content]
             [:script {:src "/static/js/main.js" :defer true}]
             (when-not home? footer)]]))))
