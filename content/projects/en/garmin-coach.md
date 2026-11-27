@@ -48,7 +48,7 @@ All GPS activities come together in a heatmap on 3D terrain. The app also checks
 
 Clojure (Reitit, Ring, next.jdbc, Malli) and SQLite on the server. ClojureScript with shadow-cljs and Replicant in the browser, plus ECharts, Leaflet and MapLibre GL for charts and maps. Claude is connected through the official Java SDK, Garmin and COROS data through MCP servers and the Garmin FIT SDK.
 
-As of 26 November 2026, four weeks after the first commit, the repository counted 170 commits and 47 releases. The app speaks English, German and French.
+As of 26 November 2026, four weeks after the first commit, the repository counted 170 commits and 46 releases. The app speaks English, German and French.
 
 ## What I learned
 
