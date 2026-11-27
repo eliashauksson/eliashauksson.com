@@ -1,0 +1,132 @@
+(ns eliashauksson.entries
+  "Projects and logbook entries: Markdown files with frontmatter, read from
+  `<content-dir>/<section>/<lang>/*.md`.
+
+  The files are read on every call, so edits show up without a restart."
+  (:require [clojure.java.io :as io]
+            [clojure.string :as str]
+            [eliashauksson.frontmatter :as frontmatter]
+            [eliashauksson.i18n :as i18n])
+  (:import (java.io File IOException)
+           (java.time LocalDate)
+           (java.time.format DateTimeParseException)))
+
+(def sections [:projects :logbook])
+
+(def ^:private draft-values #{"1" "true" "yes" "on"})
+
+(defn- warn [& message]
+  (binding [*out* *err*]
+    (apply println "WARN" message)))
+
+(defn clean-slug
+  "Reduces `s` to the lower-case URL form of a slug. May return \"\"."
+  [s]
+  (-> s
+      (str/replace #"[^a-zA-Z0-9_-]+" "-")
+      (str/replace #"^-+|-+$" "")
+      str/lower-case))
+
+(defn title-from-slug [slug]
+  (->> (str/split slug #"[-_]")
+       (map str/capitalize)
+       (str/join " ")))
+
+(defn- parse-date [raw]
+  (when raw
+    (try
+      (LocalDate/parse raw)
+      (catch DateTimeParseException _
+        (warn "Invalid content date:" raw)
+        nil))))
+
+(defn- parse-tags [raw]
+  (->> (str/split (or raw "") #",")
+       (map str/trim)
+       (remove str/blank?)
+       vec))
+
+(defn- draft? [metadata]
+  (contains? draft-values (str/lower-case (str/trim (get metadata "draft" "")))))
+
+(defn ->entry
+  "The entry described by a content file's text, or nil if it is a draft or has
+  no usable slug. `:body` stays Markdown; only detail pages render it."
+  [section lang file-stem source]
+  (let [{:keys [meta body]} (frontmatter/parse source)
+        ;; An empty field counts as a missing one.
+        field #(not-empty (get meta %))
+        slug (clean-slug (or (field "slug") file-stem))]
+    (when-not (or (draft? meta) (empty? slug))
+      {:section section
+       :lang lang
+       :slug slug
+       :title (or (field "title") (title-from-slug slug))
+       :date (parse-date (field "date"))
+       :status (field "status")
+       :summary (field "summary")
+       :tags (parse-tags (field "tags"))
+       :cover-image (field "cover_image")
+       :related-project (field "related_project")
+       :body (str/trim body)})))
+
+(defn newest-first
+  "Sorts by date, newest first, undated entries last. Ties go by slug, Z to A."
+  [entries]
+  (sort-by (fn [{:keys [date slug]}] [(or date LocalDate/MIN) slug])
+           #(compare %2 %1)
+           entries))
+
+(defn- markdown-files [^File dir]
+  (->> (.listFiles dir)
+       (filter (fn [^File file]
+                 (and (.isFile file) (str/ends-with? (.getName file) ".md"))))
+       (sort-by (fn [^File file] (.getName file)))))
+
+(defn- read-entry [section lang ^File file]
+  (try
+    (->entry section lang
+             (str/replace (.getName file) #"\.md$" "")
+             (slurp file :encoding "UTF-8"))
+    (catch IOException e
+      ;; One bad file must not take down every page that shows the navbar.
+      (warn "Could not read content file" (str file) (ex-message e))
+      nil)))
+
+(defn- check-known [section lang]
+  (when-not (some #{section} sections)
+    (throw (ex-info (str "Unknown content section: " section) {:section section})))
+  (when-not (some #{lang} i18n/languages)
+    (throw (ex-info (str "Unsupported language: " lang) {:lang lang}))))
+
+(defn- read-section
+  "The visible entries of one language, in file name order. A missing directory
+  has none."
+  [content-dir section lang]
+  (check-known section lang)
+  (->> (markdown-files (io/file content-dir (name section) (name lang)))
+       (keep #(read-entry section lang %))))
+
+(defn list-entries
+  "The entries to list for `lang`, newest first. A language without any entries
+  in the section gets the whole default-language list instead."
+  [content-dir section lang]
+  (newest-first
+   (or (seq (read-section content-dir section lang))
+       (read-section content-dir section i18n/default-lang))))
+
+(defn find-entry
+  "The entry with `slug` in `lang`, else in the default language, else nil."
+  [content-dir section lang slug]
+  (let [slug (clean-slug slug)]
+    (->> (distinct [lang i18n/default-lang])
+         (mapcat #(read-section content-dir section %))
+         (filter #(= slug (:slug %)))
+         first)))
+
+(defn visible-sections
+  "The sections that have something to list in `lang`."
+  [content-dir lang]
+  (into #{}
+        (filter #(seq (list-entries content-dir % lang)))
+        sections))

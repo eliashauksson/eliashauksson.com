@@ -17,7 +17,10 @@
   "Builds the config map from a map of environment variable names to values."
   [env]
   {:port (if-let [raw (get env "PORT")] (parse-port raw) default-port)
-   :production? (= "production" (get env "APP_ENV"))})
+   :production? (= "production" (get env "APP_ENV"))
+   ;; Both relative to the working directory unless absolute.
+   :content-dir (get env "CONTENT_DIR" "content")
+   :static-dir (get env "STATIC_DIR" "static")})
 
 (defn load-config
   "Reads the config from the real process environment."

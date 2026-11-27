@@ -3,11 +3,13 @@
             [eliashauksson.config :as config]))
 
 (deftest from-env-defaults
-  (is (= {:port 3000 :production? false} (config/from-env {}))))
+  (is (= {:port 3000 :production? false :content-dir "content" :static-dir "static"}
+         (config/from-env {}))))
 
 (deftest from-env-reads-values
-  (is (= {:port 8000 :production? true}
-         (config/from-env {"PORT" "8000" "APP_ENV" "production"}))))
+  (is (= {:port 8000 :production? true :content-dir "/srv/content" :static-dir "/srv/static"}
+         (config/from-env {"PORT" "8000" "APP_ENV" "production"
+                           "CONTENT_DIR" "/srv/content" "STATIC_DIR" "/srv/static"}))))
 
 (deftest only-production-app-env-enables-production
   (is (false? (:production? (config/from-env {"APP_ENV" "staging"})))))
