@@ -10,7 +10,7 @@
   escapes it. That leaves URLs as the one thing to check here, see `safe-url?`."
   (:require [clojure.string :as str]))
 
-(def ^:private link-schemes #{"http" "https" "mailto"})
+(def link-schemes #{"http" "https" "mailto"})
 (def image-schemes #{"http" "https"})
 
 (defn- url-scheme [url]

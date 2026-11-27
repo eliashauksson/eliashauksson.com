@@ -12,6 +12,17 @@
   (for [tag tags]
     [:span.tag tag]))
 
+(defn- link-buttons
+  "The entry's links as buttons; all but the first are outlined."
+  [links]
+  [:div.content-links
+   (map-indexed (fn [i {:keys [label url]}]
+                  [:a.btn {:href url
+                           :class (when (pos? i) "btn--ghost")
+                           :rel (when (re-find #"(?i)^https?:" url) "noopener")}
+                   label])
+                links)])
+
 (defn- entry-row [{:keys [lang base-path meta-label]} number entry]
   (let [{:keys [slug title summary date tags]} entry
         label (meta-label entry)]
@@ -44,8 +55,9 @@
   "A single entry's page body.
 
   Options: `:back-url`, `:back-label`, `:text`, `:meta` (a node shown next to
-  the publication date) and `:figure` (a node shown above the text)."
-  [{:keys [back-url back-label text figure] :as opts}
+  the publication date), `:links` (shown as buttons under the tags) and
+  `:figure` (a node shown above the text)."
+  [{:keys [back-url back-label text links figure] :as opts}
    {:keys [title date summary tags body]}]
   [:article.content-detail
    [:header.content-detail__header
@@ -55,6 +67,7 @@
      (:meta opts)]
     [:h1 title]
     (when summary [:p.content-detail__summary summary])
-    (when (seq tags) [:div.tag-list (tags-of tags)])]
+    (when (seq tags) [:div.tag-list (tags-of tags)])
+    (when (seq links) (link-buttons links))]
    figure
    [:div.markdown-content (markdown/render body)]])

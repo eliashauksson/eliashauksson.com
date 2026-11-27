@@ -28,6 +28,7 @@ title: Dynamo Buffer System
 date: 2026-05-25
 summary: A buffer battery and charging system for bikepacking.
 tags: electronics, power
+links: Source code | https://github.com/example/repo
 status: in-progress
 cover_image: /static/img/projects/dynamo-buffer/cover.jpg
 draft: false
@@ -47,6 +48,7 @@ All fields are optional. Each is a plain `key: value` line (not YAML).
 | `tags` | Comma-separated |
 | `status` | Projects only, e.g. `in-progress` |
 | `cover_image` | Projects only, an image path or http(s) URL |
+| `links` | Projects only, buttons under the title: `Label \| url, Label \| url` (no commas inside either) |
 | `related_project` | Logbook only, the slug of a project |
 | `draft` | `true` hides the entry |
 

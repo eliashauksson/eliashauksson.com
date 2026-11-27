@@ -21,9 +21,9 @@
 (deftest reads-all-fields
   (is (= {:section :projects :lang :en :slug "my-file" :title "T"
           :date (LocalDate/of 2026 5 25) :status "done" :summary "S"
-          :tags ["a" "b"] :cover-image "/c.jpg" :related-project "p" :body "Body"}
+          :tags ["a" "b"] :links [{:label "Code" :url "https://x.ch"}] :cover-image "/c.jpg" :related-project "p" :body "Body"}
          (entry (str "---\ntitle: T\ndate: 2026-05-25\nstatus: done\nsummary: S\n"
-                     "tags: a, , b,\ncover_image: /c.jpg\nrelated_project: p\n---\n\nBody\n")))))
+                     "tags: a, , b,\nlinks: Code | https://x.ch\ncover_image: /c.jpg\nrelated_project: p\n---\n\nBody\n")))))
 
 (deftest missing-and-empty-fields-get-defaults
   (let [found (entry "---\ntitle:\nslug:\nstatus:\ndate:\n---\nBody")]
@@ -31,7 +31,15 @@
     (is (= "My File" (:title found)))
     (is (nil? (:status found)))
     (is (nil? (:date found)))
-    (is (= [] (:tags found)))))
+    (is (= [] (:tags found)))
+    (is (= [] (:links found)))))
+
+(deftest links-need-a-label-and-an-allowed-url
+  (is (= [{:label "Code" :url "https://github.com/x?a=1|2"}
+          {:label "Mail me" :url "mailto:a@b.ch"}
+          {:label "Local" :url "/projects"}]
+         (:links (entry (str "---\nlinks: Code | https://github.com/x?a=1|2, no url, | https://a.ch,"
+                             " Empty |, Bad | javascript:alert(1), Mail me|mailto:a@b.ch, Local | /projects\n---"))))))
 
 (deftest invalid-dates-are-dropped
   (binding [*err* (java.io.StringWriter.)]

@@ -38,5 +38,6 @@
                      :meta (when status
                              [:span.content-detail__status
                               (shared/bracketed (i18n/t text :project_status) " · " status)])
+                     :links (:links entry)
                      :figure (cover cover-image)}
                     entry))))

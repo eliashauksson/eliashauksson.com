@@ -119,6 +119,13 @@
     (is (str/includes? body "<p>Alpha <strong>body</strong>.</p>"))
     (is (str/includes? body "href=\"/de/projects/alpha\" hreflang=\"de\""))))
 
+(deftest project-detail-shows-links-as-buttons
+  (let [body (body-str (get-path "/projects/alpha"))]
+    (is (str/includes? body "<a class=\"btn\" href=\"https://example.com/repo\" rel=\"noopener\">Source</a>"))
+    (is (str/includes? body "<a class=\"btn btn--ghost\" href=\"https://example.com/release\" rel=\"noopener\">Release</a>"))
+    (is (not (str/includes? body "javascript:"))))
+  (is (not (str/includes? (body-str (get-path "/projects/custom-slug")) "content-links"))))
+
 (deftest project-detail-prefers-the-requested-language
   (is (str/includes? (body-str (get-path "/de/projects/alpha")) "Alpha Projekt"))
   (is (str/includes? (body-str (get-path "/de/projects/custom-slug")) "Renamed body.")))

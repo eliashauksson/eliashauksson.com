@@ -413,20 +413,21 @@ main.container { flex: 1; }
 .content-detail .tag-list { margin-bottom: 34px; }
 .content-detail .tag-list .tag { padding: 5px 10px; }
 
+.content-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0 0 34px;
+}
+
 .content-detail__figure {
-  width: 100%;
-  aspect-ratio: 16/9;
   border: 1px solid var(--hairline);
   background: var(--panel);
-  display: flex;
-  align-items: center;
-  justify-content: center;
   margin: 0 0 40px;
-  overflow: hidden;
 }
 .content-detail__figure img {
-  max-width: 70%;
-  max-height: 70%;
+  width: 100%;
+  height: auto;
   display: block;
 }
 
@@ -565,6 +566,13 @@ main.container { flex: 1; }
 }
 .btn:hover { background: var(--btn-hover); filter: none; }
 .btn:active { transform: translateY(1px); }
+a.btn { display: inline-block; text-decoration: none; }
+.btn--ghost {
+  background: transparent;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.btn--ghost:hover { background: var(--hover); }
 
 .alert {
   padding: 14px 16px;

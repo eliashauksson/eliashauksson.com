@@ -6,7 +6,8 @@
   (:require [clojure.java.io :as io]
             [clojure.string :as str]
             [eliashauksson.frontmatter :as frontmatter]
-            [eliashauksson.i18n :as i18n])
+            [eliashauksson.i18n :as i18n]
+            [eliashauksson.markdown :as markdown])
   (:import (java.io File IOException)
            (java.time LocalDate)
            (java.time.format DateTimeParseException)))
@@ -46,6 +47,17 @@
        (remove str/blank?)
        vec))
 
+(defn- parse-link
+  "`label | url` → {:label :url}, or nil if a part is missing or the URL isn't
+  allowed."
+  [raw]
+  (let [[label url] (map str/trim (str/split raw #"\|" 2))]
+    (when (and (seq label) (seq url) (markdown/safe-url? url markdown/link-schemes))
+      {:label label :url url})))
+
+(defn- parse-links [raw]
+  (vec (keep parse-link (str/split (or raw "") #","))))
+
 (defn- draft? [metadata]
   (contains? draft-values (str/lower-case (str/trim (get metadata "draft" "")))))
 
@@ -66,6 +78,7 @@
        :status (field "status")
        :summary (field "summary")
        :tags (parse-tags (field "tags"))
+       :links (parse-links (field "links"))
        :cover-image (field "cover_image")
        :related-project (field "related_project")
        :body (str/trim body)})))
