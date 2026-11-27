@@ -19,7 +19,9 @@
 
 (def pages
   "Language-independent paths and the views that render them."
-  [["/home" home/render]])
+  ;; Vars rather than fn values, so a view re-evaluated in the REPL shows up
+  ;; on the next request.
+  [["/home" #'home/render]])
 
 (defn- localized-routes
   "One route per page and language. Each view gets a context of its language
