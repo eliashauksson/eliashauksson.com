@@ -1,0 +1,3 @@
+{:linters {:unused-binding {:exclude-destructured-as true}
+           :refer-all {:level :error}
+           :missing-docstring {:level :off}}}

@@ -1,9 +1,19 @@
-__pycache__/
-*.pyc 
-.venv/
 .idea/
 .env
 .env.*
 !.env.example
 *.log
-*.pyc
+
+# Clojure / ClojureScript
+.cpcache/
+.nrepl-port
+.shadow-cljs/
+.clj-kondo/.cache/
+.lsp/
+.calva/
+target/
+node_modules/
+resources/public/js/
+
+# Claude Code personal overrides
+.claude/settings.local.json
