@@ -10,7 +10,7 @@
   (:require [clojure.string :as str]))
 
 (def ^:private link-schemes #{"http" "https" "mailto"})
-(def ^:private image-schemes #{"http" "https"})
+(def image-schemes #{"http" "https"})
 
 (defn- url-scheme [url]
   ;; Browsers ignore tabs and newlines inside a URL, so "java\tscript:" runs.

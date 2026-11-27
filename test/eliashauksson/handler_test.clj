@@ -4,10 +4,17 @@
             [eliashauksson.handler :as handler]
             [ring.mock.request :as mock]))
 
-(def app (handler/app {:production? false}))
+(def ^:private config
+  {:production? false
+   :content-dir "test/fixtures/content"
+   :static-dir "test/fixtures/static"})
+
+(def app (handler/app config))
 
 (defn- get-path [path]
-  (app (mock/request :get path)))
+  ;; The fixtures include a bad date on purpose; keep its warning quiet.
+  (binding [*err* (java.io.StringWriter.)]
+    (app (mock/request :get path))))
 
 (defn- body-str [response]
   (let [body (:body response)]
@@ -50,7 +57,7 @@
     (is (= 404 (:status (get-path path))) path)))
 
 (deftest unsupported-method-is-404
-  (doseq [path ["/home" "/de/home" "/about"]]
+  (doseq [path ["/home" "/de/home" "/about" "/projects" "/projects/alpha"]]
     (is (= 404 (:status (app (mock/request :post path)))) path)))
 
 (deftest serves-static-assets
@@ -62,7 +69,7 @@
   (is (= 404 (:status (get-path "/static/../eliashauksson/handler.clj")))))
 
 (deftest every-response-has-security-headers
-  (doseq [path ["/home" "/de/home" "/about" "/health" "/does-not-exist" "/static/css/style.css"]]
+  (doseq [path ["/home" "/de/home" "/about" "/projects" "/de/projects/alpha" "/static/img/test.svg" "/health" "/does-not-exist" "/static/css/style.css"]]
     (is (= "DENY" (get-in (get-path path) [:headers "X-Frame-Options"]))
         (str "missing header on " path))))
 
@@ -75,3 +82,86 @@
       (is (str/includes? body (str "<html lang=\"" lang "\">")) path)
       (is (str/includes? body expected) path)
       (is (str/includes? body (str "<a class=\"active\" href=\"" path "\">")) path))))
+
+(deftest projects-are-listed-newest-first
+  (let [response (get-path "/projects")
+        body (body-str response)]
+    (is (= 200 (:status response)))
+    (is (= ["alpha" "custom-slug" "undated" "bad-date"]
+           (map second (re-seq #"href=\"/projects/([^\"]+)\"" body))))
+    (is (str/includes? body "[ 04 ]"))
+    (is (str/includes? body "[ in-progress ]"))
+    (is (str/includes? body "<time datetime=\"2026-03-01\">2026-03-01</time>"))
+    (is (str/includes? body "<span class=\"tag\">electronics</span>"))
+    (is (not (str/includes? body "Secret Draft")))))
+
+(deftest german-projects-list-only-german-entries
+  (let [body (body-str (get-path "/de/projects"))]
+    (is (str/includes? body "Alpha Projekt"))
+    (is (str/includes? body "[ 01 ]"))
+    (is (str/includes? body "href=\"/de/projects/alpha\""))))
+
+(deftest empty-section-shows-the-empty-state
+  (let [app (handler/app (assoc config :content-dir "test/fixtures/static"))
+        response (app (mock/request :get "/projects"))]
+    (is (= 200 (:status response)))
+    (is (str/includes? (body-str response) "No projects yet."))))
+
+(deftest project-detail
+  (let [response (get-path "/projects/alpha")
+        body (body-str response)]
+    (is (= 200 (:status response)))
+    (is (str/includes? body "<title>Elías Hauksson - Alpha Project</title>"))
+    (is (str/includes? body "Published 2026-03-01"))
+    (is (str/includes? body "[ Status · in-progress ]"))
+    (is (str/includes? body "<img alt=\"\" loading=\"lazy\" src=\"/static/img/test.svg\" />"))
+    (is (str/includes? body "<p>Alpha <strong>body</strong>.</p>"))
+    (is (str/includes? body "href=\"/de/projects/alpha\" hreflang=\"de\""))))
+
+(deftest project-detail-prefers-the-requested-language
+  (is (str/includes? (body-str (get-path "/de/projects/alpha")) "Alpha Projekt"))
+  (is (str/includes? (body-str (get-path "/de/projects/custom-slug")) "Renamed body.")))
+
+(deftest unsafe-cover-image-is-dropped
+  (let [body (body-str (get-path "/projects/custom-slug"))]
+    (is (not (str/includes? body "javascript:")))
+    (is (not (str/includes? body "content-detail__figure")))))
+
+(deftest non-canonical-slugs-resolve
+  (let [response (get-path "/projects/Custom-Slug")]
+    (is (= 200 (:status response)))
+    (is (str/includes? (body-str response) "href=\"/projects/custom-slug\" hreflang=\"en\""))))
+
+(deftest drafts-and-unknown-projects-are-404
+  (doseq [path ["/projects/secret" "/de/projects/secret" "/projects/nope"
+                "/projects/2026-file-name" "/projects/%2e%2e" "/projects/"]]
+    (is (= 404 (:status (get-path path))) path)))
+
+(deftest content-edits-show-without-a-restart
+  (let [dir (.toFile (java.nio.file.Files/createTempDirectory
+                      "content" (make-array java.nio.file.attribute.FileAttribute 0)))
+        app (handler/app (assoc config :content-dir (str dir)))
+        file (java.io.File. dir "projects/en/new.md")]
+    (is (= 404 (:status (app (mock/request :get "/projects/new")))))
+    (.mkdirs (.getParentFile file))
+    (spit file "Fresh")
+    (is (= 200 (:status (app (mock/request :get "/projects/new")))))
+    (run! (fn [^java.io.File f] (.delete f)) (reverse (file-seq dir)))))
+
+(deftest missing-content-dir-fails-at-startup
+  (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Content directory not found"
+                        (handler/app (assoc config :content-dir "test/fixtures/nowhere")))))
+
+(deftest serves-content-images-from-disk
+  (let [response (get-path "/static/img/test.svg")]
+    (is (= 200 (:status response)))
+    (is (= "image/svg+xml" (get-in response [:headers "Content-Type"])))
+    (is (str/includes? (body-str response) "<svg"))))
+
+(deftest disk-static-traversal-is-blocked
+  (doseq [path ["/static/../content/projects/en/alpha.md"
+                "/static/%2e%2e/content/projects/en/alpha.md"
+                "/static/img/..%2f..%2fcontent/projects/en/alpha.md"
+                "/static//etc/passwd"
+                "/static/img/missing.svg"]]
+    (is (= 404 (:status (get-path path))) path)))
