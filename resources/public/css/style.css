@@ -488,6 +488,15 @@ main.container { flex: 1; }
   border: 1px solid var(--hairline);
   background: var(--panel);
 }
+.markdown-content figure { margin: 32px 0; }
+.markdown-content figure img { margin: 0 auto; }
+.markdown-content figcaption {
+  margin-top: 10px;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--faint);
+}
 .markdown-content h1 {
   margin: 40px 0 18px;
   font-size: 32px;

@@ -89,3 +89,26 @@
 
 (deftest images-may-not-use-mailto
   (is (= [[:p "x"]] (markdown/render "![x](mailto:a@b.ch)"))))
+
+(deftest captioned-images
+  (testing "an image with a title on its own line is a figure"
+    (is (= [[:figure
+             [:img {:src "/a.png" :alt "Alt" :loading "lazy"}]
+             [:figcaption "Fitness (CTL) is " [:strong "up"]]]]
+           (markdown/render "![Alt](/a.png \"Fitness (CTL) is **up**\")"))))
+  (testing "it ends the paragraph or list before it"
+    (is (= [:p :figure :ul :figure :p]
+           (map first (markdown/render
+                       "text\n![a](/a.png \"A\")\n- item\n  ![b](/b.png \"B\")  \nmore")))))
+  (testing "an unsafe URL leaves only the alt text"
+    (is (= [[:p "Alt"]]
+           (markdown/render "![Alt](javascript:x \"Caption\")")))))
+
+(deftest images-without-a-caption-stay-inline
+  (is (= [[:p [:img {:src "/a.png" :alt "A" :loading "lazy"}]]]
+         (markdown/render "![A](/a.png)")))
+  (is (= [[:p [:img {:src "/a.png" :alt "A" :loading "lazy"}]]]
+         (markdown/render "![A](/a.png \"\")")))
+  (testing "inside text, a title is dropped rather than read as part of the URL"
+    (is (= [[:p "see " [:img {:src "/a.png" :alt "A" :loading "lazy"}] " here"]]
+           (markdown/render "see ![A](/a.png \"Title\") here")))))

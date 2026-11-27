@@ -2,8 +2,9 @@
   "The site's small Markdown dialect, rendered to Hiccup data. Shared by the
   server and the browser.
 
-  Blocks: `#` to `###` headings, `-`/`*` lists, fenced code and paragraphs (two
-  trailing spaces force a line break). Inline: images, links, bold, italic.
+  Blocks: `#` to `###` headings, `-`/`*` lists, fenced code, captioned images (a
+  line holding only `![alt](url \"Caption\")`) and paragraphs (two trailing
+  spaces force a line break). Inline: images, links, bold, italic.
 
   The output is plain data and never raw HTML, so whatever turns it into markup
   escapes it. That leaves URLs as the one thing to check here, see `safe-url?`."
@@ -30,13 +31,21 @@
 ;; Inline formatting. Each rule turns a regex match into a seq of nodes, and
 ;; `inline` is passed in to format whatever may be nested inside.
 
+;; Groups: alt text, URL and the optional "title", which only captions use.
+(def ^:private image-pattern #"!\[([^\]]*)\]\(([^)]+?)(?:\s+\"([^\"]*)\")?\s*\)")
+
+(defn- image
+  "The image element, or just its alt text if the URL isn't allowed."
+  [alt url]
+  (let [url (str/trim url)]
+    (if (safe-url? url image-schemes)
+      [:img {:src url :alt alt :loading "lazy"}]
+      alt)))
+
 (def ^:private inline-rules
-  [{:pattern #"!\[([^\]]*)\]\(([^)]+)\)"
+  [{:pattern image-pattern
     :nodes (fn [[_ alt url] _inline]
-             (let [url (str/trim url)]
-               [(if (safe-url? url image-schemes)
-                  [:img {:src url :alt alt :loading "lazy"}]
-                  alt)]))}
+             [(image alt url)])}
    {:pattern #"\[([^\]]+)\]\(([^)]+)\)"
     :nodes (fn [[_ label url] inline]
              (let [url (str/trim url)]
@@ -128,6 +137,16 @@
   (when-let [[_ hashes title] (re-matches #"(#{1,3}) (.*)" line)]
     (into [(keyword (str "h" (count hashes)))] (inline title))))
 
+(defn- figure
+  "The block for a line holding only an image with a caption, or nil otherwise."
+  [line]
+  (when-let [[_ alt url caption] (re-matches image-pattern (str/trim line))]
+    (when (seq caption)
+      (let [node (image alt url)]
+        (if (vector? node)
+          [:figure node (into [:figcaption] (inline caption))]
+          [:p node])))))
+
 (defn- list-item
   "The Hiccup list item for `line`, or nil if it isn't one."
   [line]
@@ -145,8 +164,8 @@
                          :code {:language (fence-language line) :lines []})
     (str/blank? line) (close-text state)
     :else
-    (if-let [title (heading line)]
-      (update (close-text state) :blocks conj title)
+    (if-let [block (or (heading line) (figure line))]
+      (update (close-text state) :blocks conj block)
       (if-let [item (list-item line)]
         (-> state
             close-paragraph
