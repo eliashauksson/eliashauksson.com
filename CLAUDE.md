@@ -10,14 +10,14 @@ Work happens on branch `clojure-rewrite`. Production (eliashauksson.com) still r
 |---|---|---|
 | 1 | Minimal base: server, home page, tests, lint/format, CI | ✅ done |
 | 2 | i18n: EN/DE routes (`/de/...`), `resources/translations/*.json`, language switch | ✅ done |
-| 3 | About page + Markdown renderer as shared `.cljc` (tested on clj and cljs) | todo |
+| 3 | About page + Markdown renderer as shared `.cljc` (tested on clj and cljs) | ✅ done |
 | 4 | Projects + logbook from `content/` (frontmatter, drafts, sort, language fallback) | todo |
 | 5 | Error pages (404/500) | todo |
 | 6 | Contact form (validation, honeypot, timing, entropy, disposable domains, rate limit, SMTP) | todo |
 | 7 | Admin (auth, CSRF, editor with cljs live preview, media manager) | todo |
 | 8 | Deploy: uberjar + systemd + Nginx, rewrite `deploy/`, switch production, merge to `master` | todo |
 
-Not yet ported but still in the repo as data: `content/`, `static/content/` (about pages), `static/img/projects/`, `deploy/` (still the Python deploy scripts), `.env.example`.
+Not yet ported but still in the repo as data: `content/` (projects, logbook), `static/img/projects/`, `deploy/` (still the Python deploy scripts), `.env.example`.
 
 ## Stack
 
@@ -48,14 +48,18 @@ src/eliashauksson/
   config.clj        env vars → config map (`from-env` is pure)
   handler.clj       Reitit routes, static resources, 404 fallback
   i18n.clj          languages, localized paths, translation loading and lookup
+  content.clj       Markdown content per language (English fallback)
+  markdown.cljc     Markdown → Hiccup data, shared by server and browser
   middleware.clj    security headers (CSP, nosniff, X-Frame-Options, HSTS in prod)
   views/layout.clj  page shell: head, navbar (`nav-items`), footer
   views/home.clj    home hero
+  views/about.clj   about page: intro headline + profile text
   client/main.cljs  browser entry point (`init`)
   client/nav.cljs   mobile nav toggle
-test/eliashauksson/ mirrors src/; *_test.clj and *_test.cljs
+test/eliashauksson/ mirrors src/; *_test.clj, *_test.cljs and *_test.cljc (runs on both)
 dev/user.clj        REPL helpers: (go), (halt)
 resources/translations/  UI strings (en.json, de.json); on the classpath, not served
+resources/content/<lang>/  page text in Markdown (about.md); on the classpath, not served
 resources/public/   static assets, served at /static/* (js/ is build output, gitignored)
 scripts/pre-commit  git hook (fmt-check + lint), installed by `make hooks`
 .github/workflows/ci.yml  runs `make ci` on every push/PR
@@ -79,9 +83,10 @@ make ci          # fmt-check lint test build — must pass before every commit
 ## How the app is wired
 
 - `handler/app` takes the config map and returns the full Ring handler; tests call it directly with ring-mock — no server needed.
-- Routes: `/` → 302 `/home`, `/de` and `/de/` → 302 `/de/home`, `/home` and `/de/home`, `/health` (plain `ok`), `/static/*` from `resources/public`, everything else 404 (including wrong methods).
-- Every page in `handler/pages` is routed once per language (`i18n/path`: English unprefixed, German under `/de`). Views receive `{:lang :text}`; look strings up with `i18n/t`, which throws on a missing key.
-- `handler/app` loads the translations and fails if the languages' key sets differ.
+- Routes: `/` → 302 `/home`, `/de` and `/de/` → 302 `/de/home`, `/home`, `/about` and their `/de/...` versions, `/health` (plain `ok`), `/static/*` from `resources/public`, everything else 404 (including wrong methods).
+- Every page in `handler/pages` is routed once per language (`i18n/path`: English unprefixed, German under `/de`). Views receive `{:lang :text :about-md}`; look strings up with `i18n/t`, which throws on a missing key.
+- `handler/app` loads translations and content once, and fails if the languages' key sets differ or English content is missing. The REPL dev server rebuilds the handler per request, so content edits show on reload; the jar needs a rebuild.
+- `markdown/render` returns Hiccup data (headings to `###`, lists, fenced code, paragraphs, images, links, bold, italic), never raw HTML. Link and image URLs go through a scheme allowlist (`safe-url?`). Unlike the Flask renderer, linked images (`[![alt](img)](url)`) are not supported.
 - Page views return Hiccup; `layout/page` wraps them into a full document string. `:current-page` keyword drives the active nav link, `:path` (language-independent) the language switcher targets; `:home` adds `body.home-page` (transparent navbar over hero) and hides the footer.
 - Add a page: view ns in `views/`, entry in `handler/pages`, entry in `layout/nav-items`, strings in both translation files, tests in `test/`.
 - Browser behaviour hangs off `client/main.cljs` `init`. Keep logic in pure functions (like `nav/toggled-expanded`) so it is testable on Node; DOM wiring stays thin.
@@ -126,5 +131,5 @@ Personal overrides go in `.claude/settings.local.json` (gitignored).
 
 - Every response gets security headers via `middleware/wrap-security-headers` (handler-set headers win). CSP: `default-src 'self'`, `script-src 'self'` — no inline scripts.
 - The CSP is data (`middleware/csp-directives`); variants override single directives instead of appending (browsers ignore repeated directives). The REPL dev server (`user/go` sets `:dev? true`) gets `'unsafe-eval'` and a websocket to `localhost:9630` for shadow-cljs hot reload. `:dev?` never comes from env vars, so `java -jar` and tests always use the strict policy.
-- Hiccup 2 escapes all strings; only use `hiccup2.core/raw` for HTML that is already sanitised.
+- Hiccup 2 escapes all strings; only use `hiccup2.core/raw` for HTML that is already sanitised. Translations and Markdown contain no HTML (line breaks in `about_intro` are `\n`).
 - Static files are served from the classpath under `public/`; path traversal returns 404 (tested).

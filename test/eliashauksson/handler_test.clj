@@ -50,7 +50,7 @@
     (is (= 404 (:status (get-path path))) path)))
 
 (deftest unsupported-method-is-404
-  (doseq [path ["/home" "/de/home"]]
+  (doseq [path ["/home" "/de/home" "/about"]]
     (is (= 404 (:status (app (mock/request :post path)))) path)))
 
 (deftest serves-static-assets
@@ -62,6 +62,16 @@
   (is (= 404 (:status (get-path "/static/../eliashauksson/handler.clj")))))
 
 (deftest every-response-has-security-headers
-  (doseq [path ["/home" "/de/home" "/health" "/does-not-exist" "/static/css/style.css"]]
+  (doseq [path ["/home" "/de/home" "/about" "/health" "/does-not-exist" "/static/css/style.css"]]
     (is (= "DENY" (get-in (get-path path) [:headers "X-Frame-Options"]))
         (str "missing header on " path))))
+
+(deftest about-renders-in-each-language
+  (doseq [[path lang expected] [["/about" "en" "background in embedded systems"]
+                                ["/de/about" "de" "Mein Interesse an Technik"]]]
+    (let [response (get-path path)
+          body (body-str response)]
+      (is (= 200 (:status response)) path)
+      (is (str/includes? body (str "<html lang=\"" lang "\">")) path)
+      (is (str/includes? body expected) path)
+      (is (str/includes? body (str "<a class=\"active\" href=\"" path "\">")) path))))

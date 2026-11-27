@@ -8,7 +8,8 @@
 
 (def nav-items
   "Navbar entries, in display order. New pages are added here as they are ported."
-  [{:page :home :label-key :nav_home :path "/home"}])
+  [{:page :home :label-key :nav_home :path "/home"}
+   {:page :about :label-key :nav_about :path "/about"}])
 
 (defn- nav-link [{:keys [current-page lang text]} {:keys [page label-key path]}]
   [:li [:a {:href (i18n/path lang path)
