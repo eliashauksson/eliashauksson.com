@@ -18,12 +18,48 @@ make run      # http://127.0.0.1:3000
 
 For interactive development run `make repl` and evaluate `(go)`, with `make watch` in a second terminal for ClojureScript.
 
+## Writing projects and logbook entries
+
+Add a Markdown file to `content/projects/<lang>/` or `content/logbook/<lang>/` (`en` or `de`). The running site picks it up on the next request.
+
+```markdown
+---
+title: Dynamo Buffer System
+date: 2026-05-25
+summary: A buffer battery and charging system for bikepacking.
+tags: electronics, power
+status: in-progress
+cover_image: /static/img/projects/dynamo-buffer/cover.jpg
+draft: false
+---
+
+Markdown body here.
+```
+
+All fields are optional. Each is a plain `key: value` line (not YAML).
+
+| Field | Meaning |
+|---|---|
+| `title` | Default: derived from the slug |
+| `slug` | URL name; default: the file name |
+| `date` | `YYYY-MM-DD`, lists are newest first |
+| `summary` | Shown in lists and above the text |
+| `tags` | Comma-separated |
+| `status` | Projects only, e.g. `in-progress` |
+| `cover_image` | Projects only, an image path or http(s) URL |
+| `related_project` | Logbook only, the slug of a project |
+| `draft` | `true` hides the entry |
+
+German is optional: while a section has no German entries, German pages list the English ones. A section without any entries is left out of the navbar.
+
+The Markdown dialect supports `#` to `###` headings, paragraphs, `-`/`*` lists, links, images, bold, italic and fenced code blocks. Put images under `static/img/` and reference them as `/static/img/...`.
+
 ## Testing and building
 
 ```bash
 make test     # Clojure + ClojureScript tests
 make ci       # format check, lint, tests, uberjar (what CI runs)
-make build    # target/site.jar → java -jar target/site.jar
+make build    # target/site.jar → java -jar target/site.jar (run next to content/ and static/)
 ```
 
 `make help` lists every target.

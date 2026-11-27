@@ -11,13 +11,15 @@ Work happens on branch `clojure-rewrite`. Production (eliashauksson.com) still r
 | 1 | Minimal base: server, home page, tests, lint/format, CI | ✅ done |
 | 2 | i18n: EN/DE routes (`/de/...`), `resources/translations/*.json`, language switch | ✅ done |
 | 3 | About page + Markdown renderer as shared `.cljc` (tested on clj and cljs) | ✅ done |
-| 4 | Projects + logbook from `content/` (frontmatter, drafts, sort, language fallback) | todo |
+| 4 | Projects + logbook from `content/` (frontmatter, drafts, sort, language fallback) | ✅ done |
 | 5 | Error pages (404/500) | todo |
 | 6 | Contact form (validation, honeypot, timing, entropy, disposable domains, rate limit, SMTP) | todo |
 | 7 | Admin (auth, CSRF, editor with cljs live preview, media manager) | todo |
 | 8 | Deploy: uberjar + systemd + Nginx, rewrite `deploy/`, switch production, merge to `master` | todo |
 
-Not yet ported but still in the repo as data: `content/` (projects, logbook), `static/img/projects/`, `deploy/` (still the Python deploy scripts), `.env.example`.
+Not yet ported but still in the repo: `deploy/` (still the Python deploy scripts), `.env.example`.
+
+For step 8: images in `static/img/` are outside the jar, so Nginx must serve `/static/img/` from `STATIC_DIR/img/` and pass the rest of `/static/` to the app's assets. `content/` and `static/` must be deployed next to the jar (or pointed at with `CONTENT_DIR`/`STATIC_DIR`).
 
 ## Stack
 
@@ -48,15 +50,23 @@ src/eliashauksson/
   config.clj        env vars → config map (`from-env` is pure)
   handler.clj       Reitit routes, static resources, 404 fallback
   i18n.clj          languages, localized paths, translation loading and lookup
-  content.clj       Markdown content per language (English fallback)
+  content.clj       Markdown page text per language (English fallback)
+  entries.clj       projects + logbook entries: read, filter drafts, sort, fall back
+  frontmatter.clj   splits a content file into metadata and Markdown body
   markdown.cljc     Markdown → Hiccup data, shared by server and browser
   middleware.clj    security headers (CSP, nosniff, X-Frame-Options, HSTS in prod)
   views/layout.clj  page shell: head, navbar (`nav-items`), footer
   views/home.clj    home hero
   views/about.clj   about page: intro headline + profile text
+  views/entries.clj list and detail page parts shared by the next two
+  views/projects.clj  project list + detail
+  views/logbook.clj   logbook list + detail (links the related project)
   client/main.cljs  browser entry point (`init`)
   client/nav.cljs   mobile nav toggle
 test/eliashauksson/ mirrors src/; *_test.clj, *_test.cljs and *_test.cljc (runs on both)
+test/fixtures/      content and static dirs for tests (tests don't depend on content/)
+content/<section>/<lang>/  projects and logbook entries (read at runtime), see README
+static/img/         content images, read from disk, served at /static/img/
 dev/user.clj        REPL helpers: (go), (halt)
 resources/translations/  UI strings (en.json, de.json); on the classpath, not served
 resources/content/<lang>/  page text in Markdown (about.md); on the classpath, not served
@@ -83,11 +93,12 @@ make ci          # fmt-check lint test build — must pass before every commit
 ## How the app is wired
 
 - `handler/app` takes the config map and returns the full Ring handler; tests call it directly with ring-mock — no server needed.
-- Routes: `/` → 302 `/home`, `/de` and `/de/` → 302 `/de/home`, `/home`, `/about` and their `/de/...` versions, `/health` (plain `ok`), `/static/*` from `resources/public`, everything else 404 (including wrong methods).
-- Every page in `handler/pages` is routed once per language (`i18n/path`: English unprefixed, German under `/de`). Views receive `{:lang :text :about-md}`; look strings up with `i18n/t`, which throws on a missing key.
-- `handler/app` loads translations and content once, and fails if the languages' key sets differ or English content is missing. The REPL dev server rebuilds the handler per request, so content edits show on reload; the jar needs a rebuild.
+- Routes: `/` → 302 `/home`, `/de` and `/de/` → 302 `/de/home`, `/home`, `/about`, `/projects`, `/projects/:slug`, `/logbook`, `/logbook/:slug` and their `/de/...` versions, `/health` (plain `ok`), `/static/*` from `resources/public` and then from `STATIC_DIR` on disk, everything else 404 (including wrong methods).
+- Every route is added once per language (`i18n/path`: English unprefixed, German under `/de`); fixed pages are listed in `handler/pages`. Views receive `{:lang :text :about-md :nav-sections}`, plus `:entries` (lists) or `:entry` (details, logbook also `:related-project`). The handler does the file reading; views stay pure. look strings up with `i18n/t`, which throws on a missing key.
+- `handler/app` loads translations and page text (`resources/content/`) once, and fails if the languages' key sets differ, English page text is missing or the content directory doesn't exist. The REPL dev server rebuilds the handler per request, so page text edits show on reload; the jar needs a rebuild.
+- Projects and logbook entries are read from `CONTENT_DIR` on every request, so edits show without a restart. Rules (see `entries.clj`): drafts are hidden everywhere; lists are newest first, undated last; a list falls back to English only when the language has no entries in that section, a detail page falls back per slug; requested slugs are normalised (`/projects/Dynamo-Buffer` works); an invalid date or unreadable file logs a warning to stderr instead of failing. Bodies are rendered only on detail pages; only projects show `cover_image`, and only if it passes `markdown/safe-url?`.
 - `markdown/render` returns Hiccup data (headings to `###`, lists, fenced code, paragraphs, images, links, bold, italic), never raw HTML. Link and image URLs go through a scheme allowlist (`safe-url?`). Unlike the Flask renderer, linked images (`[![alt](img)](url)`) are not supported.
-- Page views return Hiccup; `layout/page` wraps them into a full document string. `:current-page` keyword drives the active nav link, `:path` (language-independent) the language switcher targets; `:home` adds `body.home-page` (transparent navbar over hero) and hides the footer.
+- Page views return Hiccup; `layout/page` wraps them into a full document string. `:current-page` keyword drives the active nav link, `:path` (language-independent) the language switcher targets, `:nav-sections` which section links the navbar shows (only sections with entries); `:home` adds `body.home-page` (transparent navbar over hero) and hides the footer.
 - Add a page: view ns in `views/`, entry in `handler/pages`, entry in `layout/nav-items`, strings in both translation files, tests in `test/`.
 - Browser behaviour hangs off `client/main.cljs` `init`. Keep logic in pure functions (like `nav/toggled-expanded`) so it is testable on Node; DOM wiring stays thin.
 
@@ -97,6 +108,8 @@ make ci          # fmt-check lint test build — must pass before every commit
 |---|---|---|
 | `PORT` | `3000` | HTTP port (Jetty binds 127.0.0.1); invalid values fail at startup |
 | `APP_ENV` | — | `production` enables HSTS |
+| `CONTENT_DIR` | `content` | Projects and logbook Markdown; startup fails if missing |
+| `STATIC_DIR` | `static` | Content images, served under `/static/` |
 
 Env vars are read from the process environment only (no `.env` loading yet).
 
@@ -132,4 +145,4 @@ Personal overrides go in `.claude/settings.local.json` (gitignored).
 - Every response gets security headers via `middleware/wrap-security-headers` (handler-set headers win). CSP: `default-src 'self'`, `script-src 'self'` — no inline scripts.
 - The CSP is data (`middleware/csp-directives`); variants override single directives instead of appending (browsers ignore repeated directives). The REPL dev server (`user/go` sets `:dev? true`) gets `'unsafe-eval'` and a websocket to `localhost:9630` for shadow-cljs hot reload. `:dev?` never comes from env vars, so `java -jar` and tests always use the strict policy.
 - Hiccup 2 escapes all strings; only use `hiccup2.core/raw` for HTML that is already sanitised. Translations and Markdown contain no HTML (line breaks in `about_intro` are `\n`).
-- Static files are served from the classpath under `public/`; path traversal returns 404 (tested).
+- Static files are served from the classpath under `public/`, then from `STATIC_DIR`; everything in `STATIC_DIR` is public. Path traversal returns 404 for both (tested). Slugs only select among files already read, so they never build a file path.
