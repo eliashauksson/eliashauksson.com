@@ -7,6 +7,7 @@
             [eliashauksson.middleware :as middleware]
             [eliashauksson.views.about :as about]
             [eliashauksson.views.home :as home]
+            [eliashauksson.views.logbook :as logbook]
             [eliashauksson.views.projects :as projects]
             [reitit.ring :as ring]
             [ring.util.response :as response]))
@@ -34,23 +35,45 @@
     (html (render (assoc context
                          :entries (entries/list-entries content-dir section (:lang context)))))))
 
-(defn- project-handler [{:keys [content-dir]} {:keys [lang] :as context}]
+(defn- entry-handler
+  "Serves the entry named by the `:slug` path parameter, or a 404. `extras`
+  returns whatever else the view needs for that entry."
+  [{:keys [content-dir]} section render context extras]
   (fn [{{:keys [slug]} :path-params :as request}]
-    (if-let [entry (entries/find-entry content-dir :projects lang slug)]
-      (html (projects/render-detail (assoc context :entry entry)))
+    (if-let [entry (entries/find-entry content-dir section (:lang context) slug)]
+      (html (render (merge context {:entry entry} (extras entry))))
       (not-found request))))
 
+(defn- related-project [{:keys [content-dir]} lang {slug :related-project}]
+  (when slug
+    (entries/find-entry content-dir :projects lang slug)))
+
 (defn- language-routes
-  "One language's routes. Each view gets a context of the language, its strings
-  and the Markdown source of the about page."
-  [config {:keys [lang] :as context}]
-  (concat
-   (for [[page-path render] pages]
-     [(i18n/path lang page-path) {:get (fn [_] (html (render context)))}])
-   [[(i18n/path lang "/projects")
-     {:get (entry-list-handler config :projects #'projects/render-list context)}]
-    [(i18n/path lang "/projects/:slug")
-     {:get (project-handler config context)}]]))
+  "One language's routes. `base-context` holds what never changes: the language,
+  its strings and the Markdown source of the about page."
+  [{:keys [content-dir] :as config} {:keys [lang] :as base-context}]
+  (let [;; Adds what has to be looked up again on every request: the navbar only
+        ;; links to sections that have entries right now.
+        handler (fn [make-handler]
+                  (fn [request]
+                    (let [context (assoc base-context :nav-sections
+                                         (entries/visible-sections content-dir lang))]
+                      ((make-handler context) request))))
+        route (fn [page-path make-handler]
+                [(i18n/path lang page-path) {:get (handler make-handler)}])]
+    (concat
+     (for [[page-path render] pages]
+       (route page-path (fn [context] (fn [_] (html (render context))))))
+     [(route "/projects"
+             #(entry-list-handler config :projects projects/render-list %))
+      (route "/projects/:slug"
+             #(entry-handler config :projects projects/render-detail % (constantly nil)))
+      (route "/logbook"
+             #(entry-list-handler config :logbook logbook/render-list %))
+      (route "/logbook/:slug"
+             #(entry-handler config :logbook logbook/render-detail %
+                             (fn [entry]
+                               {:related-project (related-project config lang entry)})))])))
 
 (defn routes [config translations about]
   (into [["/" (redirect-to "/home")]

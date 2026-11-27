@@ -31,6 +31,13 @@
   (is (str/includes? (render {:title "X" :current-page :other})
                      "<a href=\"/home\">Home label</a>")))
 
+(deftest section-links-need-content
+  (let [text (assoc text :nav_projects "Projects label" :nav_logbook "Logbook label")
+        html (render {:title "X" :current-page :logbook :text text
+                      :nav-sections #{:logbook}})]
+    (is (str/includes? html "<a class=\"active\" href=\"/logbook\">Logbook label</a>"))
+    (is (not (str/includes? html "Projects label")))))
+
 (deftest localizes-the-shell
   (let [html (render {:title "X" :current-page :home :lang :de
                       :text {:nav_home "Start" :nav_about "Über mich"}})]

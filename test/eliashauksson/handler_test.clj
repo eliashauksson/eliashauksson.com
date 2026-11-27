@@ -57,7 +57,8 @@
     (is (= 404 (:status (get-path path))) path)))
 
 (deftest unsupported-method-is-404
-  (doseq [path ["/home" "/de/home" "/about" "/projects" "/projects/alpha"]]
+  (doseq [path ["/home" "/de/home" "/about" "/projects" "/projects/alpha"
+                "/logbook" "/logbook/linked"]]
     (is (= 404 (:status (app (mock/request :post path)))) path)))
 
 (deftest serves-static-assets
@@ -69,7 +70,7 @@
   (is (= 404 (:status (get-path "/static/../eliashauksson/handler.clj")))))
 
 (deftest every-response-has-security-headers
-  (doseq [path ["/home" "/de/home" "/about" "/projects" "/de/projects/alpha" "/static/img/test.svg" "/health" "/does-not-exist" "/static/css/style.css"]]
+  (doseq [path ["/home" "/de/home" "/about" "/projects" "/de/projects/alpha" "/logbook" "/de/logbook/linked" "/static/img/test.svg" "/health" "/does-not-exist" "/static/css/style.css"]]
     (is (= "DENY" (get-in (get-path path) [:headers "X-Frame-Options"]))
         (str "missing header on " path))))
 
@@ -165,3 +166,45 @@
                 "/static//etc/passwd"
                 "/static/img/missing.svg"]]
     (is (= 404 (:status (get-path path))) path)))
+
+(deftest german-logbook-falls-back-to-english-entries
+  (doseq [[path base] [["/logbook" "/logbook/"] ["/de/logbook" "/de/logbook/"]]]
+    (let [response (get-path path)
+          body (body-str response)]
+      (is (= 200 (:status response)) path)
+      (is (str/includes? body (str "href=\"" base "linked\"")) path)
+      (is (str/includes? body "[ alpha ]") path)
+      (is (not (str/includes? body "Hidden Note")) path))))
+
+(deftest logbook-detail-links-the-related-project
+  (let [body (body-str (get-path "/logbook/linked"))]
+    (is (str/includes? body "<a class=\"content-detail__status\" href=\"/projects/alpha\">[ Alpha Project ]</a>"))
+    (is (str/includes? body "<p>Linked body.</p>"))
+    (is (str/includes? body "href=\"/de/logbook/linked\" hreflang=\"de\""))
+    (is (not (str/includes? body "content-detail__figure")) "only projects show a cover"))
+  (is (str/includes? (body-str (get-path "/de/logbook/linked"))
+                     "href=\"/de/projects/alpha\">[ Alpha Projekt ]</a>")))
+
+(deftest logbook-detail-names-a-missing-project
+  (is (str/includes? (body-str (get-path "/logbook/orphan"))
+                     "<span class=\"content-detail__status\">[ missing-project ]</span>")))
+
+(deftest drafts-and-unknown-logbook-entries-are-404
+  (doseq [path ["/logbook/hidden" "/de/logbook/hidden" "/logbook/nope" "/logbook/alpha"]]
+    (is (= 404 (:status (get-path path))) path)))
+
+(deftest navbar-links-sections-with-content
+  (doseq [path ["/home" "/about" "/projects/alpha"]]
+    (let [body (body-str (get-path path))]
+      (is (str/includes? body "href=\"/projects\">Projects</a>") path)
+      (is (str/includes? body "href=\"/logbook\">Logbook</a>") path)))
+  (let [app (handler/app (assoc config :content-dir "test/fixtures/static"))
+        body (body-str (app (mock/request :get "/home")))]
+    (is (not (str/includes? body "href=\"/projects\"")))
+    (is (not (str/includes? body "href=\"/logbook\"")))))
+
+(deftest detail-pages-mark-their-section-active
+  (is (str/includes? (body-str (get-path "/projects/alpha"))
+                     "<a class=\"active\" href=\"/projects\">Projects</a>"))
+  (is (str/includes? (body-str (get-path "/logbook/linked"))
+                     "<a class=\"active\" href=\"/logbook\">Logbook</a>")))

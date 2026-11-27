@@ -7,9 +7,17 @@
 (def site-name "Elías Hauksson")
 
 (def nav-items
-  "Navbar entries, in display order. New pages are added here as they are ported."
+  "Navbar entries, in display order. New pages are added here as they are ported.
+  An entry with a `:section` only shows while that section has content."
   [{:page :home :label-key :nav_home :path "/home"}
-   {:page :about :label-key :nav_about :path "/about"}])
+   {:page :about :label-key :nav_about :path "/about"}
+   {:page :projects :label-key :nav_projects :path "/projects" :section :projects}
+   {:page :logbook :label-key :nav_logbook :path "/logbook" :section :logbook}])
+
+(defn- visible-nav-items [nav-sections]
+  (filter (fn [{:keys [section]}]
+            (or (nil? section) (contains? nav-sections section)))
+          nav-items))
 
 (defn- nav-link [{:keys [current-page lang text]} {:keys [page label-key path]}]
   [:li [:a {:href (i18n/path lang path)
@@ -29,7 +37,7 @@
    (interpose [:span {:aria-hidden "true"} "/"]
               (map #(language-link lang path %) i18n/languages))])
 
-(defn navbar [{:keys [lang] :as opts}]
+(defn navbar [{:keys [lang nav-sections] :as opts}]
   [:nav.navbar
    [:div.navbar-inner
     [:div.logo
@@ -41,7 +49,7 @@
                          :aria-controls "site-nav-links"}
      (repeat 3 [:span {:aria-hidden "true"}])]
     [:ul#site-nav-links.nav-right
-     (map #(nav-link opts %) nav-items)
+     (map #(nav-link opts %) (visible-nav-items nav-sections))
      (language-switcher opts)]]])
 
 (def footer
@@ -57,6 +65,7 @@
   - `:title`        shown after the site name
   - `:current-page` keyword matching a `nav-items` :page; drives the active nav
                     link. The home page gets a transparent navbar and no footer.
+  - `:nav-sections` set of content sections to link in the navbar.
   - `:path`         language-independent path of this page, e.g. \"/home\"; the
                     language switcher links to it in each language.
   - `:lang`, `:text` the page's language and its strings."
