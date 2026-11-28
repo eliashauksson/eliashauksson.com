@@ -17,13 +17,21 @@
 (defn- csrf-field [csrf]
   [:input {:type "hidden" :name "csrf_token" :value csrf}])
 
+(defn- public-path [section lang slug]
+  (i18n/path lang (str "/" (name section) "/" slug)))
+
+(defn- flash [message]
+  (when message
+    [:div.admin-flashes
+     [:p.admin-flash.admin-flash--success {:role "status"} message]]))
+
 (defn- row-actions [{:keys [section lang slug draft? editable?] :as entry}]
   [:div.admin-row-actions
    (when editable?
      (list [:a {:href (file-path entry)} "Edit"]
            [:a {:href (str (file-path entry) "/delete")} "Delete"]))
    (when-not (or draft? (str/blank? slug))
-     [:a {:href (i18n/path lang (str "/" (name section) "/" slug))} "Open"])])
+     [:a {:href (public-path section lang slug)} "Open"])])
 
 (defn- row [{:keys [lang title status date slug draft? file] :as entry}]
   [:tr
@@ -51,9 +59,7 @@
        [:div.admin-actions.admin-actions--compact
         [:a.btn {:href (str (section-path section) "/new")}
          "New " (single-names section)]]]
-      (when message
-        [:div.admin-flashes
-         [:p.admin-flash.admin-flash--success {:role "status"} message]])
+      (flash message)
       (if (seq entries)
         [:div.admin-table-wrap
          [:table.admin-table
@@ -164,8 +170,10 @@
 
 (defn render-editor
   "The form for one entry. `:new?` asks for the language; otherwise `:file` is
-  shown. `:preview` is the body as Hiccup, `:images` what the picker offers."
-  [{:keys [section new? file errors preview images] :as options}]
+  shown. `:preview` is the body as Hiccup, `:images` what the picker offers.
+  `:message` reports what was just done; `:live-slug` is that of an entry that
+  is public."
+  [{:keys [section lang new? file errors preview images message live-slug] :as options}]
   (let [title (str (if new? "New " "Edit ") (single-names section))]
     (admin/editor-page
      title
@@ -174,7 +182,10 @@
        [:a.content-back {:href (section-path section)} (admin/section-labels section)]
        [:h1 title]
        (when file
-         [:p [:code file]])]
+         [:p [:code file]])
+       (when live-slug
+         [:p [:a {:href (public-path section lang live-slug)} "View live"]])]
+      (flash message)
       (when (seq errors)
         [:div.admin-flashes {:role "alert"}
          (for [error errors]

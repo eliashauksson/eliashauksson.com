@@ -131,11 +131,22 @@
   (is (str/includes? (:body (get-page "/admin/projects?done=saved")) "Content saved."))
   (is (not (str/includes? (:body (get-page "/admin/projects?done=%3Cb%3Ex")) "role=\"status\""))))
 
+(deftest after-saving-the-editor-says-so-and-links-the-live-page
+  (let [page (:body (get-page "/admin/projects/en/alpha?done=saved"))]
+    (is (str/includes? page "Content saved."))
+    (is (str/includes? page "href=\"/projects/alpha\">View live"))
+    (is (str/includes? page "value=\"Alpha Project\"")))
+  (is (str/includes? (:body (get-page "/admin/projects/de/alpha"))
+                     "href=\"/de/projects/alpha\">View live"))
+  (is (not (str/includes? (:body (get-page "/admin/projects/en/alpha")) "role=\"status\"")))
+  (is (not (str/includes? (:body (get-page "/admin/projects/en/secret")) "View live"))))
+
 (deftest a-new-entry-starts-with-today
   (is (str/includes? (:body (get-page "/admin/logbook/new")) "value=\"2026-03-04\"")))
 
 (deftest creating-publishes-an-entry
-  (is (redirects-to? (post "/admin/projects/new" entry) "/admin/projects?done=saved"))
+  (is (redirects-to? (post "/admin/projects/new" entry)
+                     "/admin/projects/en/2026-03-04-new-thing?done=saved"))
   (is (= (str "---\ntitle: New Thing\nslug: new-thing\ndate: 2026-03-04\n---\n\n"
               "Hello **there**.\n")
          (content "projects/en/2026-03-04-new-thing.md")))
@@ -144,7 +155,7 @@
 
 (deftest creating-in-german-makes-the-directory
   (is (redirects-to? (post "/admin/logbook/new" (assoc entry "lang" "de"))
-                     "/admin/logbook?done=saved"))
+                     "/admin/logbook/de/2026-03-04-new-thing?done=saved"))
   (is (contains? (files) "logbook/de/2026-03-04-new-thing.md")))
 
 (deftest creating-never-overwrites
@@ -196,7 +207,7 @@
                              {"title" "Changed" "slug" "kept" "date" "2026-05-05"
                               "links" "Code | https://example.com" "body" "New"
                               "mood" "bad" "action" "save"})
-                       "/admin/projects?done=saved"))
+                       "/admin/projects/en/kept?done=saved"))
     (is (= before (files))))
   (is (= (str "---\ntitle: Changed\nslug: kept\ndate: 2026-05-05\n"
               "links: Code | https://example.com\nmood: good\n---\n\nNew\n")

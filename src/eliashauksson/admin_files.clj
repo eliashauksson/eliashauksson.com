@@ -36,18 +36,23 @@
     (when (.isFile file)
       file)))
 
+(defn public-slug
+  "The slug the public pages give the file `stem` with this `slug` field."
+  [slug stem]
+  (entries/clean-slug (or (not-empty slug) stem)))
+
 (defn- list-item [section lang ^File file]
   (try
     (let [stem (subs (.getName file) 0 (- (count (.getName file)) 3))
           {:keys [title slug date status draft]}
           (admin-entry/source->form section (slurp file :encoding "UTF-8"))
-          public-slug (entries/clean-slug (or (not-empty slug) stem))]
+          url-slug (public-slug slug stem)]
       {:section section
        :lang lang
        :stem stem
        :file (.getName file)
-       :title (or (not-empty title) (entries/title-from-slug public-slug))
-       :slug public-slug
+       :title (or (not-empty title) (entries/title-from-slug url-slug))
+       :slug url-slug
        :date date
        :status status
        :draft? draft

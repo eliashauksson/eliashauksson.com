@@ -32,8 +32,11 @@
 (defn- parse-lang [s]
   (some #(when (= s (name %)) %) i18n/languages))
 
-(defn- done [section outcome]
-  (response/redirect (str "/admin/" (name section) "?done=" outcome)))
+(defn- file-uri [section lang stem]
+  (str "/admin/" (name section) "/" (name lang) "/" stem))
+
+(defn- done [uri outcome]
+  (response/redirect (str uri "?done=" outcome)))
 
 (defn- list-entries [section]
   (fn [{:keys [content-dir]} {:keys [query-params]} _csrf]
@@ -84,7 +87,7 @@
               (if (files/create! content-dir section lang stem
                                  (admin-entry/form->source section form))
                 (do (log-change "created" section lang stem)
-                    (done section "saved"))
+                    (done (file-uri section lang stem) "saved"))
                 (editor admin request csrf (assoc page :errors [exists-message]))))))))))
 
 (defn- for-file
@@ -100,10 +103,21 @@
         (f admin request csrf {:lang lang :stem stem :current current})
         (not-found request)))))
 
+(defn- file-page
+  "The editor's options for an existing file. `current` is what is stored."
+  [section lang stem current]
+  {:section section
+   :lang lang
+   :file (str stem ".md")
+   :live-slug (when-not (:draft current)
+                (not-empty (files/public-slug (:slug current) stem)))})
+
 (defn- edit-entry [section]
-  (fn [admin request csrf {:keys [lang stem current]}]
-    (editor admin request csrf {:section section :lang lang :file (str stem ".md")
-                                :form current})))
+  (fn [admin {:keys [query-params] :as request} csrf {:keys [lang stem current]}]
+    (editor admin request csrf
+            (assoc (file-page section lang stem current)
+                   :form current
+                   :message (done-messages (get query-params "done"))))))
 
 (defn- update-entry [section not-found]
   (fn [{:keys [content-dir] :as admin} {params :form-params :as request} csrf
@@ -111,7 +125,7 @@
     (let [form (assoc (admin-entry/params->form section params)
                       ;; Fields without an input come from the file itself.
                       :extra (:extra current))
-          page {:section section :lang lang :file (str stem ".md") :form form}]
+          page (assoc (file-page section lang stem current) :form form)]
       (if (preview? request)
         (show-preview admin request csrf page)
         (let [errors (admin-entry/validate section form)]
@@ -122,7 +136,7 @@
             (files/save! content-dir section lang stem
                          (admin-entry/form->source section form))
             (do (log-change "saved" section lang stem)
-                (done section "saved"))
+                (done (file-uri section lang stem) "saved"))
 
             :else (not-found request)))))))
 
@@ -140,7 +154,7 @@
   (fn [{:keys [content-dir clock]} request _csrf {:keys [lang stem]}]
     (if (files/trash! content-dir section lang stem (clock))
       (do (log-change "deleted" section lang stem)
-          (done section "deleted"))
+          (done (str "/admin/" (name section)) "deleted"))
       (not-found request))))
 
 (defn routes
