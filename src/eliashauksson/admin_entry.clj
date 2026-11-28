@@ -7,15 +7,12 @@
   (:require [clojure.string :as str]
             [eliashauksson.entries :as entries]
             [eliashauksson.frontmatter :as frontmatter]
-            [eliashauksson.markdown :as markdown])
+            [eliashauksson.markdown :as markdown]
+            [eliashauksson.slug :as slug])
   (:import (java.time LocalDate)
            (java.time.format DateTimeParseException)))
 
 (def max-body-chars 200000)
-
-(def ^:private max-stem-slug-chars
-  "Keeps file names within what file systems accept."
-  80)
 
 (def fields
   "The frontmatter fields of each section's editor, in the order they are
@@ -140,11 +137,20 @@
   [stem]
   (boolean (and (string? stem) (re-matches #"[a-z0-9][a-z0-9_-]*" stem))))
 
-(defn new-file-stem
-  "`<date>-<slug>` for a valid form, taking the slug from the title if there is
+(defn with-default-slug
+  "A new entry's form with a slug made from the title, if it has none: a number
+  is added if one of `taken` is the same. Without it the entry's address would
+  be its file name, date included. A title without letters or digits gives
   none."
-  [{:keys [date slug title]}]
-  (let [slug (or (not-empty slug)
-                 (not-empty (entries/clean-slug title))
-                 "untitled")]
-    (str date "-" (subs slug 0 (min (count slug) max-stem-slug-chars)))))
+  [{:keys [slug title] :as form} taken]
+  (let [made (slug/slugify title)]
+    (if (and (str/blank? slug) (seq made))
+      (assoc form :slug (slug/unused made taken))
+      form)))
+
+(defn new-file-stem
+  "`<date>-<slug>` for a valid form with its slug filled in, see
+  `with-default-slug`."
+  [{:keys [date slug]}]
+  (let [slug (or (not-empty slug) "untitled")]
+    (str date "-" (subs slug 0 (min (count slug) slug/max-chars)))))

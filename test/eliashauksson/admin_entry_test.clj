@@ -108,11 +108,17 @@
 
 (deftest new-files-are-named-after-date-and-slug
   (is (= "2026-02-03-title" (admin-entry/new-file-stem (form :projects))))
-  (is (= "2026-02-03-my-ride-2" (admin-entry/new-file-stem
-                                 (form :logbook :slug "" :title "My Ride #2!"))))
-  (is (= "2026-02-03-untitled" (admin-entry/new-file-stem
-                                (form :logbook :slug "" :title "???"))))
+  (is (= "2026-02-03-untitled" (admin-entry/new-file-stem (form :logbook :slug ""))))
   (let [stem (admin-entry/new-file-stem
-              (form :logbook :slug "" :title (apply str (repeat 400 "a"))))]
+              (form :logbook :slug (apply str (repeat 400 "a"))))]
     (is (= 91 (count stem)))
     (is (admin-entry/valid-stem? stem))))
+
+(deftest a-new-entry-gets-a-slug-from-its-title
+  (let [slug-for (fn [taken & values]
+                   (:slug (admin-entry/with-default-slug
+                            (apply form :logbook values) taken)))]
+    (is (= "my-ride-2" (slug-for #{} :slug "" :title "My Ride #2!")))
+    (is (= "ride-2" (slug-for #{"ride"} :slug "" :title "Ride")))
+    (is (= "mine" (slug-for #{"mine"} :slug "mine" :title "Ride")))
+    (is (= "" (slug-for #{} :slug "" :title "???")))))

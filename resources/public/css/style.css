@@ -1132,6 +1132,11 @@ a.btn { display: inline-block; text-decoration: none; }
   font-weight: 700;
 }
 
+.admin-url-hint {
+  margin: -8px 0 0;
+  overflow-wrap: anywhere;
+}
+
 .admin-editor-details summary {
   cursor: pointer;
   font-weight: 700;

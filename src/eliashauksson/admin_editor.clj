@@ -76,6 +76,14 @@
                :draft? true
                :form (assoc (admin-entry/empty-form section) :date (str today))}))))
 
+(defn- taken-slugs
+  "The slugs of a section's files in `lang`, drafts included."
+  [content-dir section lang]
+  (into #{}
+        (comp (filter #(= lang (:lang %)))
+              (map :slug))
+        (files/list-files content-dir section)))
+
 (defn- create-entry [section]
   (fn [{:keys [content-dir] :as admin} {params :form-params :as request} csrf]
     (let [lang (parse-lang (get params "lang"))
@@ -88,13 +96,16 @@
                 :form form}]
       (if (preview? request)
         (show-preview admin request csrf page)
-        (let [errors (cond-> (admin-entry/validate section form)
+        ;; Errors show the form as it was typed, without the made-up slug.
+        (let [complete (admin-entry/with-default-slug
+                         form (taken-slugs content-dir section lang))
+              errors (cond-> (admin-entry/validate section complete)
                        (not lang) (conj "Choose a language."))]
           (if (seq errors)
             (editor admin request csrf (assoc page :errors errors))
-            (let [stem (admin-entry/new-file-stem form)]
+            (let [stem (admin-entry/new-file-stem complete)]
               (if (files/create! content-dir section lang stem
-                                 (admin-entry/form->source section form))
+                                 (admin-entry/form->source section complete))
                 (do (log-change "created" section lang stem)
                     (done (file-uri section lang stem) "saved"))
                 (editor admin request csrf (assoc page :errors [exists-message]))))))))))
@@ -119,6 +130,7 @@
    :lang lang
    :file (str stem ".md")
    :draft? (:draft current)
+   :file-slug (files/public-slug (:slug current) stem)
    :live-slug (when-not (:draft current)
                 (not-empty (files/public-slug (:slug current) stem)))})
 

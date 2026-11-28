@@ -54,7 +54,7 @@ All fields are optional. Each is a plain `key: value` line (not YAML).
 | Field | Meaning |
 |---|---|
 | `title` | Default: derived from the slug |
-| `slug` | URL name; default: the file name |
+| `slug` | URL name; default: the file name (the editor gives new entries one made from the title) |
 | `date` | `YYYY-MM-DD`, lists are newest first |
 | `summary` | Shown in lists and above the text |
 | `tags` | Comma-separated |

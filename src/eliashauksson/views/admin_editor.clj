@@ -4,6 +4,7 @@
   (:require [clojure.string :as str]
             [eliashauksson.i18n :as i18n]
             [eliashauksson.media-search :as media-search]
+            [eliashauksson.slug :as slug]
             [eliashauksson.views.admin :as admin]))
 
 (def ^:private single-names {:projects "project" :logbook "logbook entry"})
@@ -83,12 +84,13 @@
   "Ties the buttons in the bar to the form."
   "entry-form")
 
-(defn- language-field [lang]
+(defn- language-field [section lang]
   [:div.admin-field
    [:label {:for "lang"} "Language"]
    [:select {:id "lang" :name "lang"}
     (for [option i18n/languages]
-      [:option {:value (name option) :selected (= option lang)}
+      [:option {:value (name option) :selected (= option lang)
+                :data-url-prefix (public-path section option "")}
        (str/upper-case (name option))])]])
 
 (defn- save-button [css-class action label]
@@ -136,10 +138,22 @@
       :formnovalidate true :data-preview-button true}
      "Preview"]]])
 
+(defn- url-hint
+  "Where the entry is, or will be, once published."
+  [{:keys [section lang form file-slug]}]
+  (let [prefix (public-path section lang "")
+        shown (or (not-empty (:slug form))
+                  file-slug
+                  (not-empty (slug/slugify (:title form)))
+                  "…")]
+    [:p.admin-help.admin-url-hint
+     {:data-url-hint true :data-url-prefix prefix :data-fixed-slug file-slug}
+     "Address: " [:code {:data-url true} prefix shown]]))
+
 (defn- editor-form
   "The title and text, then everything else about the entry. The stylesheet
   lays the two out as columns; the form itself takes no space."
-  [{:keys [section lang new? form csrf action]}]
+  [{:keys [section lang new? form csrf action] :as options}]
   (let [projects? (= :projects section)]
     [:form.admin-editor {:id form-id :method "post" :action action}
      (csrf-field csrf)
@@ -148,6 +162,7 @@
        [:label.visually-hidden {:for "title"} "Title"]
        [:input {:id "title" :name "title" :value (:title form) :required true
                 :placeholder "Title"}]]
+      (url-hint options)
       [:div.admin-field
        [:label.visually-hidden {:for "body"} "Markdown body"]
        ;; Browsers drop a newline right after the tag, so one is added to keep
@@ -158,10 +173,12 @@
      [:details.admin-panel.admin-editor-details {:open true :data-details true}
       [:summary "Details"]
       [:div.admin-form
-       (field form :slug (if projects? "Slug" "Slug (optional)") {:pattern slug-pattern})
+       ;; A new entry without one gets it from its title.
+       (field form :slug (if (and projects? (not new?)) "Slug" "Slug (optional)")
+              {:pattern slug-pattern})
        (field form :date "Date" {:type "date" :required true})
        (when new?
-         (language-field lang))
+         (language-field section lang))
        (if projects?
          (field form :status "Status" {})
          (field form :related_project "Related project" {:pattern slug-pattern}))

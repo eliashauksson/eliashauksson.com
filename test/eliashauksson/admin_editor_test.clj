@@ -165,6 +165,32 @@
     (is (str/includes? (:body response) "A file with that name already exists."))
     (is (str/includes? (content "projects/en/2026-03-04-new-thing.md") "New Thing"))))
 
+(deftest a-new-entry-without-a-slug-gets-a-clean-address
+  (let [untitled (assoc entry "slug" "" "title" "Über die Straße")]
+    (post "/admin/logbook/new" untitled)
+    (is (str/includes? (content "logbook/en/2026-03-04-uber-die-strasse.md")
+                       "slug: uber-die-strasse\n"))
+    (is (= 200 (:status (get-page "/logbook/uber-die-strasse"))))
+    ;; The same title on another day must not take over the first's address.
+    (post "/admin/logbook/new" (assoc untitled "date" "2026-03-05"))
+    (is (str/includes? (content "logbook/en/2026-03-05-uber-die-strasse-2.md")
+                       "slug: uber-die-strasse-2\n"))
+    (post "/admin/projects/new" (assoc entry "slug" "" "title" "A - B"))
+    (is (contains? (files) "projects/en/2026-03-04-a-b.md"))))
+
+(deftest a-rejected-new-entry-keeps-the-slug-empty
+  (let [page (:body (post "/admin/logbook/new" (assoc entry "slug" "" "date" "")))]
+    (is (re-find #"<input[^>]*name=\"slug\"[^>]*value=\"\"" page))))
+
+(deftest an-existing-file-keeps-its-address
+  (spit (io/file *dir* "logbook/en/2026-01-01-old.md")
+        "---\ntitle: Old\ndate: 2026-01-01\n---\nText")
+  (is (str/includes? (:body (get-page "/admin/logbook/en/2026-01-01-old"))
+                     "/logbook/2026-01-01-old</code>"))
+  (post "/admin/logbook/en/2026-01-01-old"
+        {"title" "Renamed" "date" "2026-01-01" "body" "Text" "action" "publish"})
+  (is (not (str/includes? (content "logbook/en/2026-01-01-old.md") "slug:"))))
+
 (deftest invalid-input-writes-nothing
   (let [before (files)]
     (doseq [[changes message] [[{"title" ""} "Title is required."]

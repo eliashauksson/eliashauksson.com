@@ -3,10 +3,12 @@
   public one so that visitors don't download the Markdown renderer."
   (:require [eliashauksson.client.editor-mode :as editor-mode]
             [eliashauksson.client.media-picker :as media-picker]
-            [eliashauksson.client.preview :as preview]))
+            [eliashauksson.client.preview :as preview]
+            [eliashauksson.client.slug-hint :as slug-hint]))
 
 (defn init []
   ;; The toggle only makes sense once there is a preview to show.
   (when (preview/init!)
     (editor-mode/init!))
-  (media-picker/init!))
+  (media-picker/init!)
+  (slug-hint/init!))
