@@ -20,8 +20,8 @@ deps: node_modules ## Download Clojure and npm dependencies
 repl: ## Start a Clojure REPL with dev helpers; run (go) to serve on :3000
 	clojure -M:dev
 
-watch: node_modules ## Rebuild the CLJS bundle on change (run alongside `make repl`)
-	$(SHADOW) watch app
+watch: node_modules ## Rebuild the CLJS bundles on change (run alongside `make repl`)
+	$(SHADOW) watch app admin
 
 run: cljs-release ## Run the site locally on :3000
 	clojure -M:run
@@ -44,8 +44,8 @@ fmt: ## Format all Clojure files in place
 fmt-check: ## Check formatting without changing files
 	clojure -M:fmt check src test dev build.clj
 
-cljs-release: node_modules ## Build the optimised CLJS bundle
-	$(SHADOW) release app
+cljs-release: node_modules ## Build the optimised CLJS bundles
+	$(SHADOW) release app admin
 
 build: cljs-release ## Build the uberjar at target/site.jar
 	clojure -T:build uber

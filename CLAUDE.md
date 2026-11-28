@@ -17,7 +17,7 @@ Work happens on branch `clojure-rewrite`. Production (eliashauksson.com) still r
 | 7 | Admin, in four parts: | in progress |
 | 7a | Admin auth: login, signed session cookie, CSRF, login limit, dashboard | ✅ done |
 | 7b | Admin editor without JavaScript (list, create, edit, preview, delete) | ✅ done |
-| 7c | Live Markdown preview in cljs | todo |
+| 7c | Live Markdown preview in cljs | ✅ done |
 | 7d | Media manager | todo |
 | 8 | Deploy: uberjar + systemd + Nginx, rewrite `deploy/`, switch production, merge to `master` | todo |
 
@@ -35,7 +35,7 @@ Also for step 8, the contact form relies on Nginx: it must send `Host $host` (cr
 | HTML | Hiccup 2 (`hiccup2.core/html`), server-rendered; auto-escapes strings |
 | i18n | JSON string files read with `org.clojure/data.json` |
 | Mail | SMTP through Jakarta Mail (`org.eclipse.angus/angus-mail`) |
-| Browser | ClojureScript via shadow-cljs, small progressive-enhancement bundle (no SPA) |
+| Browser | ClojureScript via shadow-cljs, small progressive-enhancement bundles (no SPA) |
 | Styles | Single file `resources/public/css/style.css` ("Swiss Technical" design), no preprocessor |
 | Tests | kaocha + ring-mock (clj), shadow-cljs `:node-test` (cljs) |
 | Quality | clj-kondo (lint), cljfmt (format) |
@@ -48,7 +48,7 @@ Toolchain: Clojure CLI 1.12, Java 21, Node ≥18.
 
 ```
 deps.edn            Clojure deps + aliases (:dev :run :test :lint :fmt :build)
-shadow-cljs.edn     CLJS builds: :app (browser bundle), :test (node tests)
+shadow-cljs.edn     CLJS builds: :app (public script), :admin (editor script), :test (node tests)
 build.clj           uberjar build
 tests.edn           kaocha config
 Makefile            all workflow commands
@@ -86,8 +86,10 @@ src/eliashauksson/
   views/entries.clj list and detail page parts shared by the next two
   views/projects.clj  project list + detail
   views/logbook.clj   logbook list + detail (links the related project)
-  client/main.cljs  browser entry point (`init`)
+  client/main.cljs  entry point of `main.js`, the script on public pages (`init`)
+  client/admin.cljs entry point of `admin/admin.js`, loaded only by the admin editor
   client/nav.cljs   mobile nav toggle
+  client/preview.cljs  admin editor's live preview (Hiccup → DOM)
 test/eliashauksson/ mirrors src/; *_test.clj, *_test.cljs and *_test.cljc (runs on both); temp_dir.clj is a helper for tests that write files
 test/fixtures/      content and static dirs for tests (tests don't depend on content/)
 content/<section>/<lang>/  projects and logbook entries (read at runtime), see README
@@ -131,6 +133,8 @@ make ci          # fmt-check lint test build — must pass before every commit
 - `markdown/render` returns Hiccup data (headings to `###`, lists, fenced code, paragraphs, images, captioned images as `figure` for a line holding only `![alt](url "Caption")`, links, bold, italic), never raw HTML. Link and image URLs go through a scheme allowlist (`safe-url?`). Unlike the Flask renderer, linked images (`[![alt](img)](url)`) are not supported.
 - Page views return Hiccup; `layout/page` wraps them into a full document string. `:current-page` keyword drives the active nav link, `:path` (language-independent) the language switcher targets, `:nav-sections` which section links the navbar shows (only sections with entries); `:home` adds `body.home-page` (transparent navbar over hero) and hides the footer.
 - Add a page: view ns in `views/`, entry in `handler/pages`, entry in `layout/nav-items`, strings in both translation files, tests in `test/`.
+- The editor is the only admin page with a script (`views.admin/editor-page`): `/static/js/admin/admin.js`, a separate shadow-cljs build (`:admin`) with its own runtime. It is deliberately not a module of `:app`, which left much of the Markdown renderer's cljs.core code in the public script. Only `client/admin` may require editor-only code: anything `client/main` requires lands in the public bundle. `client/preview` renders the textarea with the shared `markdown/render` and builds the result with DOM calls (`createElement`, text nodes), never `innerHTML`. It renders once before it unhides the panel, hides the Preview button and sets `has-live-preview` (side by side from 1100px), so without a working bundle the server-side Preview button remains. Preview links open in a new tab, to keep unsaved text.
+- The Node tests use a fake DOM and an unoptimised build, so after changing DOM interop also check the release build in a browser.
 - Browser behaviour hangs off `client/main.cljs` `init`. Keep logic in pure functions (like `nav/toggled-expanded`) so it is testable on Node; DOM wiring stays thin.
 
 ## Environment variables

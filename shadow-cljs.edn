@@ -6,6 +6,14 @@
         :asset-path "/static/js"
         :modules {:main {:init-fn eliashauksson.client.main/init}}}
 
+  ;; The admin editor's script. A build of its own, not a second module of
+  ;; :app: shared modules would leave much of what the Markdown renderer needs
+  ;; from cljs.core in the script every visitor downloads.
+  :admin {:target :browser
+          :output-dir "resources/public/js/admin"
+          :asset-path "/static/js/admin"
+          :modules {:admin {:init-fn eliashauksson.client.admin/init}}}
+
   :test {:target :node-test
          :output-to "target/cljs-test/tests.js"
          :ns-regexp "-test$"

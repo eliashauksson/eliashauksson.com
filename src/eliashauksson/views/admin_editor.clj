@@ -1,6 +1,6 @@
 (ns eliashauksson.views.admin-editor
   "The admin pages for listing, editing and deleting content. They work without
-  JavaScript."
+  JavaScript; with it, the editor's preview updates while typing."
   (:require [clojure.string :as str]
             [eliashauksson.i18n :as i18n]
             [eliashauksson.views.admin :as admin]))
@@ -113,17 +113,27 @@
       ;; First, so that pressing Enter in a field saves.
       [:button.btn {:type "submit" :name "action" :value "save"} "Save"]
       [:button.admin-secondary-button
-       {:type "submit" :name "action" :value "preview" :formnovalidate true}
+       {:type "submit" :name "action" :value "preview" :formnovalidate true
+        :data-preview-button true}
        "Preview"]]]))
+
+(defn- preview-panel
+  "Hidden until there is something to show: the server's preview after the
+  Preview button, or the live one once the script runs."
+  [preview]
+  [:section.admin-panel.admin-preview {:data-preview true :hidden (nil? preview)}
+   [:div.admin-panel__header
+    [:h2 "Preview"]]
+   [:div.markdown-content {:data-preview-body true} preview]])
 
 (defn render-editor
   "The form for one entry. `:new?` asks for the language; otherwise `:file` is
   shown. `:preview` is the body as Hiccup."
   [{:keys [section new? file errors preview] :as options}]
   (let [title (str (if new? "New " "Edit ") (single-names section))]
-    (admin/page
+    (admin/editor-page
      title
-     [:section.admin-page
+     [:section.admin-page.admin-page--editor
       [:header.admin-header
        [:a.content-back {:href (section-path section)} (admin/section-labels section)]
        [:h1 title]
@@ -133,12 +143,9 @@
         [:div.admin-flashes {:role "alert"}
          (for [error errors]
            [:p.admin-flash.admin-flash--error error])])
-      (editor-form options)
-      (when preview
-        [:section.admin-panel.admin-preview
-         [:div.admin-panel__header
-          [:h2 "Preview"]]
-         [:div.markdown-content preview]])])))
+      [:div.admin-live-layout
+       (editor-form options)
+       (preview-panel preview)]])))
 
 (defn render-delete
   [{:keys [section csrf action title file]}]

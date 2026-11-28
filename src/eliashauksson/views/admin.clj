@@ -10,9 +10,9 @@
 (def section-labels
   {:projects "Projects" :logbook "Logbook"})
 
-(defn page
-  "Renders a full admin document as a string."
-  [title & content]
+(defn- document
+  "Renders a full admin document as a string. `script` may be nil."
+  [title script content]
   (str "<!DOCTYPE html>\n"
        (h/html
         [:html {:lang "en"}
@@ -23,7 +23,19 @@
           [:title layout/site-name " - " title]
           [:link {:rel "stylesheet" :href "/static/css/style.css"}]]
          [:body
-          [:main.container content]]])))
+          [:main.container content]
+          (when script
+            [:script {:src script :defer true}])]])))
+
+(defn page
+  "An admin page without JavaScript."
+  [title & content]
+  (document title nil content))
+
+(defn editor-page
+  "An admin page that also loads the editor's JavaScript."
+  [title & content]
+  (document title "/static/js/admin/admin.js" content))
 
 (defn render-login
   "`:error` is a message to show; `:next` is the path to go to after logging

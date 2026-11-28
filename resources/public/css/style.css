@@ -1071,6 +1071,36 @@ a.btn { display: inline-block; text-decoration: none; }
   margin-top: 28px;
 }
 
+/* Their display rules would otherwise win over the hidden attribute. */
+.admin-preview[hidden],
+[data-preview-button][hidden] {
+  display: none;
+}
+
+/* The live preview beside the form. The class is set by the script, so without
+   JavaScript the editor stays one column. */
+@media (min-width: 1100px) {
+  .admin-page--editor.has-live-preview {
+    max-width: 1500px;
+  }
+
+  .admin-page--editor.has-live-preview .admin-live-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 20px;
+    /* A stretched column couldn't be sticky. */
+    align-items: start;
+  }
+
+  .admin-page--editor.has-live-preview .admin-preview {
+    position: sticky;
+    top: 16px;
+    max-height: calc(100vh - 32px);
+    overflow: auto;
+    margin-top: 0;
+  }
+}
+
 .admin-editor-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;
