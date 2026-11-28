@@ -982,8 +982,7 @@ a.btn { display: inline-block; text-decoration: none; }
 }
 
 .admin-field label,
-.admin-panel label,
-.admin-checkbox {
+.admin-panel label {
   font-weight: 600;
 }
 
@@ -1008,16 +1007,6 @@ a.btn { display: inline-block; text-decoration: none; }
   font-family: var(--mono);
   font-size: 14px;
   line-height: 1.6;
-}
-
-.admin-checkbox {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.admin-checkbox input {
-  width: auto;
 }
 
 .admin-table-wrap {
@@ -1103,6 +1092,16 @@ a.btn { display: inline-block; text-decoration: none; }
 .admin-editor-bar__place .content-back { margin: 0; }
 .admin-editor-bar__place h1 { margin: 0; font-size: 18px; }
 .admin-editor-bar__place code { color: var(--muted); font-size: 13px; }
+
+.admin-status {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.admin-status--draft { color: #92400e; background: #fef3c7; }
+.admin-status--published { color: #065f46; background: #d1fae5; }
 
 /* One column: title and text, details, images, preview. */
 .admin-editor-layout {

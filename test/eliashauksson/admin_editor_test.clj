@@ -66,7 +66,7 @@
 
 (def ^:private entry
   {"title" "New Thing" "slug" "new-thing" "date" "2026-03-04" "lang" "en"
-   "body" "Hello **there**." "action" "save"})
+   "body" "Hello **there**." "action" "publish"})
 
 (def ^:private editor-paths
   ["/admin/projects" "/admin/projects/new" "/admin/projects/en/alpha"
@@ -206,24 +206,56 @@
     (is (redirects-to? (post "/admin/projects/en/kept"
                              {"title" "Changed" "slug" "kept" "date" "2026-05-05"
                               "links" "Code | https://example.com" "body" "New"
-                              "mood" "bad" "action" "save"})
+                              "mood" "bad" "action" "publish"})
                        "/admin/projects/en/kept?done=saved"))
     (is (= before (files))))
   (is (= (str "---\ntitle: Changed\nslug: kept\ndate: 2026-05-05\n"
               "links: Code | https://example.com\nmood: good\n---\n\nNew\n")
          (content "projects/en/kept.md"))))
 
-(deftest a-draft-stays-a-draft-until-unchecked
+(defn- buttons
+  "The editor's save buttons, in page order: the first is the one Enter uses."
+  [page]
+  (map second (re-seq #"<button[^>]*name=\"action\"[^>]*>([^<]+)</button>" page)))
+
+(deftest a-draft-is-published-only-by-the-publish-button
   (spit (io/file *dir* "projects/de/wip.md")
         "---\ntitle: Wip\nslug: wip\ndate: 2026-01-01\ndraft: Yes\n---\nText")
-  (is (re-find #"<input checked[^>]* name=\"draft\"|<input[^>]* name=\"draft\"[^>]* checked"
-               (:body (get-page "/admin/projects/de/wip"))))
-  (let [values {"title" "Wip" "slug" "wip" "date" "2026-01-01" "body" "Text"}]
-    (post "/admin/projects/de/wip" (assoc values "draft" "on"))
-    (is (str/includes? (content "projects/de/wip.md") "draft: true"))
-    (is (= 404 (:status (get-page "/de/projects/wip"))))
-    (post "/admin/projects/de/wip" values)
-    (is (= 200 (:status (get-page "/de/projects/wip"))))))
+  (let [page (:body (get-page "/admin/projects/de/wip"))]
+    (is (str/includes? page ">Draft</span>"))
+    (is (= ["Save draft" "Publish" "Preview"] (buttons page))))
+  (let [values {"title" "Wip" "slug" "wip" "date" "2026-01-01" "body" "Text"}
+        submit #(post "/admin/projects/de/wip" (merge values %))]
+    (doseq [changes [{} {"action" "draft"}]]
+      (submit changes)
+      (is (str/includes? (content "projects/de/wip.md") "draft: true") (pr-str changes))
+      (is (= 404 (:status (get-page "/de/projects/wip")))))
+    (submit {"action" "publish"})
+    (is (= 200 (:status (get-page "/de/projects/wip"))))
+    (let [page (:body (get-page "/admin/projects/de/wip"))]
+      (is (str/includes? page ">Published</span>"))
+      (is (= ["Update" "Unpublish" "Preview"] (buttons page))))
+    (submit {})
+    (is (= 200 (:status (get-page "/de/projects/wip"))))
+    (submit {"action" "draft"})
+    (is (= 404 (:status (get-page "/de/projects/wip"))))))
+
+(deftest a-new-entry-is-a-draft-unless-published
+  (is (= ["Save draft" "Publish" "Preview"]
+         (buttons (:body (get-page "/admin/logbook/new")))))
+  (post "/admin/logbook/new" (dissoc entry "action"))
+  (is (str/includes? (content "logbook/en/2026-03-04-new-thing.md") "draft: true")))
+
+(deftest the-status-shows-what-is-stored-not-what-was-tried
+  (spit (io/file *dir* "projects/de/wip.md")
+        "---\ntitle: Wip\nslug: wip\ndate: 2026-01-01\ndraft: true\n---\nText")
+  (doseq [changes [{"title" ""} {"action" "preview"}]]
+    (let [page (:body (post "/admin/projects/de/wip"
+                            (merge {"title" "Wip" "slug" "wip" "date" "2026-01-01"
+                                    "action" "publish"}
+                                   changes)))]
+      (is (str/includes? page ">Draft</span>") (pr-str changes))
+      (is (= ["Save draft" "Publish" "Preview"] (buttons page))))))
 
 (deftest saving-a-file-with-a-bad-link-reports-it
   (let [original (content "projects/en/alpha.md")

@@ -52,13 +52,20 @@
   (let [cleaned (admin-entry/params->form
                  :projects
                  {"title" "  Two\r\nlines \u0000here " "slug" ["a" "b"]
-                  "draft" "on" "body" "one\r\ntwo\r\u0007\tthree"
+                  "action" "publish" "body" "one\r\ntwo\r\u0007\tthree"
                   "extra" "injected"})]
     (is (= "Two lines here" (:title cleaned)))
     (is (= "" (:slug cleaned)))
-    (is (true? (:draft cleaned)))
+    (is (not (contains? cleaned :draft)))
     (is (= "one\ntwo\n\tthree" (:body cleaned)))
     (is (= {} (:extra cleaned)))))
+
+(deftest only-the-publish-button-publishes
+  (doseq [stored [true false]]
+    (is (true? (admin-entry/draft-after "draft" stored)))
+    (is (false? (admin-entry/draft-after "publish" stored)))
+    (doseq [action [nil "" "save" "preview" "Publish" ["publish"]]]
+      (is (= stored (admin-entry/draft-after action stored)) (pr-str action)))))
 
 (deftest a-value-cannot-add-frontmatter-lines
   (let [cleaned (admin-entry/params->form :projects {"title" "x\n---\ndraft: false"})]

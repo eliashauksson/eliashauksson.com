@@ -57,6 +57,12 @@
 (defn- preview? [{params :form-params}]
   (= "preview" (get params "action")))
 
+(defn- submitted-form
+  "The posted form for an entry that is stored as a draft or not."
+  [section params stored-draft?]
+  (assoc (admin-entry/params->form section params)
+         :draft (admin-entry/draft-after (get params "action") stored-draft?)))
+
 (defn- show-preview [admin request csrf {:keys [form] :as page}]
   (editor admin request csrf (assoc page :preview (markdown/render (:body form)))))
 
@@ -67,15 +73,18 @@
               {:section section
                :lang i18n/default-lang
                :new? true
+               :draft? true
                :form (assoc (admin-entry/empty-form section) :date (str today))}))))
 
 (defn- create-entry [section]
   (fn [{:keys [content-dir] :as admin} {params :form-params :as request} csrf]
     (let [lang (parse-lang (get params "lang"))
-          form (admin-entry/params->form section params)
+          ;; An entry that doesn't exist yet counts as a draft.
+          form (submitted-form section params true)
           page {:section section
                 :lang (or lang i18n/default-lang)
                 :new? true
+                :draft? true
                 :form form}]
       (if (preview? request)
         (show-preview admin request csrf page)
@@ -109,6 +118,7 @@
   {:section section
    :lang lang
    :file (str stem ".md")
+   :draft? (:draft current)
    :live-slug (when-not (:draft current)
                 (not-empty (files/public-slug (:slug current) stem)))})
 
@@ -122,7 +132,7 @@
 (defn- update-entry [section not-found]
   (fn [{:keys [content-dir] :as admin} {params :form-params :as request} csrf
        {:keys [lang stem current]}]
-    (let [form (assoc (admin-entry/params->form section params)
+    (let [form (assoc (submitted-form section params (:draft current))
                       ;; Fields without an input come from the file itself.
                       :extra (:extra current))
           page (assoc (file-page section lang stem current) :form form)]

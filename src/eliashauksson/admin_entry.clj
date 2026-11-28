@@ -48,8 +48,18 @@
   [s]
   (str/replace s #"[\p{Cc}&&[^\n\t]]" ""))
 
+(defn draft-after
+  "Whether an entry is a draft after the button `action`. Only the publish
+  button publishes: anything else keeps `stored-draft?`."
+  [action stored-draft?]
+  (case action
+    "draft" true
+    "publish" false
+    stored-draft?))
+
 (defn params->form
-  "The form that was submitted. Every field becomes a single line."
+  "The form that was submitted. Every field becomes a single line. `:draft`
+  isn't a field, see `draft-after`."
   [section params]
   (let [value (fn [field]
                 (let [v (get params (name field))]
@@ -61,7 +71,6 @@
                                       strip-controls
                                       str/trim)]))
                  (fields section))
-           :draft (= "on" (get params "draft"))
            :body (-> (value :body)
                      (str/replace #"\r\n?" "\n")
                      strip-controls)

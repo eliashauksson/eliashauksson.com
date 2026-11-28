@@ -91,13 +91,36 @@
       [:option {:value (name option) :selected (= option lang)}
        (str/upper-case (name option))])]])
 
+(defn- save-button [css-class action label]
+  [:button {:class css-class :type "submit" :form form-id :name "action" :value action}
+   label])
+
+(defn- save-buttons
+  "Pressing Enter in a field uses the first button, so that one never changes
+  whether the entry is public."
+  [draft?]
+  (if draft?
+    (list (save-button "admin-secondary-button" "draft" "Save draft")
+          (save-button "btn" "publish" "Publish"))
+    (list (save-button "btn" "publish" "Update")
+          (save-button "admin-link-button" "draft" "Unpublish"))))
+
+(defn- status [new? draft?]
+  (let [[modifier label] (cond
+                           new? ["draft" "New"]
+                           draft? ["draft" "Draft"]
+                           :else ["published" "Published"])]
+    [:span {:class (str "admin-status admin-status--" modifier)} label]))
+
 (defn- editor-bar
-  "What stays in view while writing: where you are and what you can do."
-  [{:keys [section lang new? file live-slug]}]
+  "What stays in view while writing: where you are and what you can do.
+  `:draft?` is how the entry is stored."
+  [{:keys [section lang new? draft? file live-slug]}]
   [:div.admin-editor-bar
    [:div.admin-editor-bar__place
     [:a.content-back {:href (section-path section)} (admin/section-labels section)]
     [:h1 (if new? "New " "Edit ") (single-names section)]
+    (status new? draft?)
     (when file
       [:code file])]
    [:div.admin-editor-bar__actions
@@ -107,8 +130,7 @@
     [:button.admin-secondary-button
      {:type "button" :data-preview-toggle true :aria-pressed "false" :hidden true}
      "Preview"]
-    ;; First submit button, so that pressing Enter in a field saves.
-    [:button.btn {:type "submit" :form form-id :name "action" :value "save"} "Save"]
+    (save-buttons draft?)
     [:button.admin-secondary-button
      {:type "submit" :form form-id :name "action" :value "preview"
       :formnovalidate true :data-preview-button true}
@@ -150,10 +172,7 @@
           (field form :links "Links"
                  {:placeholder "Source code | https://github.com/example/repo"})
           (field form :cover_image "Cover image"
-                 {:placeholder "/static/img/projects/slug/image.jpg"})))
-       [:label.admin-checkbox
-        [:input {:type "checkbox" :name "draft" :checked (:draft form)}]
-        "Draft"]]]]))
+                 {:placeholder "/static/img/projects/slug/image.jpg"})))]]]))
 
 (defn- preview-panel
   "Hidden until there is something to show: the server's preview after the
@@ -203,7 +222,7 @@
   "The form for one entry. `:new?` asks for the language; otherwise `:file` is
   shown. `:preview` is the body as Hiccup, `:images` what the picker offers.
   `:message` reports what was just done; `:live-slug` is that of an entry that
-  is public."
+  is public, and `:draft?` how the entry is stored."
   [{:keys [section new? errors preview images message] :as options}]
   (admin/editor-page
    (str (if new? "New " "Edit ") (single-names section))
