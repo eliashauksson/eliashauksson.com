@@ -14,16 +14,16 @@ Work happens on branch `clojure-rewrite`. Production (eliashauksson.com) still r
 | 4 | Projects + logbook from `content/` (frontmatter, drafts, sort, language fallback) | ✅ done |
 | 5 | Error pages (404/500), localized, with exception logging | ✅ done |
 | 6 | Contact form (validation, honeypot, timing, entropy, disposable domains, rate limits, abuse hardening, SMTP) | ✅ done |
-| 7 | Admin, in four parts: | in progress |
+| 7 | Admin, in four parts: | ✅ done |
 | 7a | Admin auth: login, signed session cookie, CSRF, login limit, dashboard | ✅ done |
 | 7b | Admin editor without JavaScript (list, create, edit, preview, delete) | ✅ done |
 | 7c | Live Markdown preview in cljs | ✅ done |
-| 7d | Media manager | todo |
+| 7d | Media manager (upload, search, rename, trash, editor image picker) | ✅ done |
 | 8 | Deploy: uberjar + systemd + Nginx, rewrite `deploy/`, switch production, merge to `master` | todo |
 
 Not yet ported but still in the repo: `deploy/` (still the Python deploy scripts).
 
-For step 8: images in `static/img/` are outside the jar, so Nginx must serve `/static/img/` from `STATIC_DIR/img/` and pass the rest of `/static/` to the app's assets. `content/` and `static/` must be deployed next to the jar (or pointed at with `CONTENT_DIR`/`STATIC_DIR`). The admin editor needs write access to `content/`, and a deploy must not overwrite entries edited on the server.
+For step 8: images in `static/img/` are outside the jar, so Nginx must serve `/static/img/` from `STATIC_DIR/img/` and pass the rest of `/static/` to the app's assets. `content/` and `static/` must be deployed next to the jar (or pointed at with `CONTENT_DIR`/`STATIC_DIR`). The admin needs write access to `content/` and `static/img/`, and a deploy must not overwrite or delete entries or images changed on the server. On `/static/img/` Nginx must send `X-Content-Type-Options: nosniff` itself, since uploads there don't pass through the app; on `/admin/media/upload` its `client_max_body_size` must be at least 6 MB.
 
 Also for step 8, the contact form relies on Nginx: it must send `Host $host` (cross-site check) and `X-Forwarded-For $proxy_add_x_forwarded_for` (without it every visitor shares one rate limit), should buffer request bodies (slow uploads), and should set `client_max_body_size`; a site-wide `limit_req` replaces Flask's global default limit. The systemd unit needs `APP_ENV=production`, `SECRET_KEY`, the `MAIL_*` variables and, to turn the admin on, `ADMIN_PASSWORD` (24+ characters, or the app won't start). The admin login relies on the same `Host` and `X-Forwarded-For` headers; Nginx may add a `limit_req` on `/admin/login`.
 
@@ -68,10 +68,14 @@ src/eliashauksson/
   form_token.clj    HMAC-signed, single-use form tokens
   signing.clj       HMAC, SHA-256, random hex, constant-time compare
   admin_session.clj signed admin session cookie, CSRF token, password and `next` checks (pure)
-  admin_handler.clj admin login, logout, dashboard; `protected` and `endpoint` for all admin routes
+  admin_handler.clj admin login, logout, dashboard; `protected` and the endpoint wrappers for all admin routes
   admin_editor.clj  editor requests: list, create, edit, preview, delete
   admin_entry.clj   content file ⇄ editor form, validation, file names (pure)
-  admin_files.clj   lists, reads, writes and trashes content files; the only code that writes
+  admin_files.clj   lists, reads, writes and trashes content files; the only code that writes them
+  admin_media.clj   media manager requests: list, search, upload, rename, trash
+  admin_image.clj   image names, folders, content types, upload and rename rules (pure)
+  admin_media_files.clj  lists, saves, renames and trashes images; the only code that writes to `STATIC_DIR`
+  media_search.cljc image search, shared by the media page and the editor's picker
   rate_limit.clj    in-memory moving-window limiter
   request.clj       client IP, rate limit key, cross-site check
   mail.clj          builds and sends the contact mail over SMTP
@@ -82,7 +86,8 @@ src/eliashauksson/
   views/contact.clj contact form and profile links
   views/error.clj   404 and 500 page
   views/admin.clj   admin login and dashboard, plus the admin page shell
-  views/admin_editor.clj  editor list, form with preview, delete confirmation
+  views/admin_editor.clj  editor list, form with preview and image picker, delete confirmation
+  views/admin_media.clj   media page
   views/entries.clj list and detail page parts shared by the next two
   views/projects.clj  project list + detail
   views/logbook.clj   logbook list + detail (links the related project)
@@ -90,7 +95,8 @@ src/eliashauksson/
   client/admin.cljs entry point of `admin/admin.js`, loaded only by the admin editor
   client/nav.cljs   mobile nav toggle
   client/preview.cljs  admin editor's live preview (Hiccup → DOM)
-test/eliashauksson/ mirrors src/; *_test.clj, *_test.cljs and *_test.cljc (runs on both); temp_dir.clj is a helper for tests that write files
+  client/media_picker.cljs  admin editor's image picker: filter, insert, copy
+test/eliashauksson/ mirrors src/; *_test.clj, *_test.cljs and *_test.cljc (runs on both); temp_dir.clj is a helper for tests that write files, test_images.clj has sample image bytes
 test/fixtures/      content and static dirs for tests (tests don't depend on content/)
 content/<section>/<lang>/  projects and logbook entries (read at runtime), see README
 static/img/         content images, read from disk, served at /static/img/
@@ -122,8 +128,11 @@ make ci          # fmt-check lint test build — must pass before every commit
 - `handler/app` takes the config map and returns the full Ring handler; tests call it directly with ring-mock — no server needed.
 - Routes: `/` → 302 `/home`, `/de` and `/de/` → 302 `/de/home`, `/home`, `/about`, `/projects`, `/projects/:slug`, `/logbook`, `/logbook/:slug`, `/contact` (GET and POST) and their `/de/...` versions, `/health` (plain `ok`), `/static/*` from `resources/public` and then from `STATIC_DIR` on disk, everything else the 404 page (including wrong methods).
 - Admin routes `/admin`, `/admin/`, `/admin/login` (GET and POST) and `/admin/logout` (POST) exist only when `ADMIN_PASSWORD` is set; otherwise those URLs are the 404 page. They are English only, so they aren't in `handler/pages` or `i18n/path`. `admin_handler/log-in` runs: body over 16 KB (413), cross-site (403), 5/min and 20/hour per client (429), password. Every response of a matched admin route has `Cache-Control: no-store` and `X-Robots-Tag: noindex, nofollow`. The dashboard lists published English entries only.
-- Editor routes, per section (`projects`, `logbook`): `/admin/<section>` (list with drafts, all languages), `/admin/<section>/new`, `/admin/<section>/:lang/:stem` and `.../delete`, each page GET and POST. A bad language or file name, or a missing file, is the 404 page. Every one goes through `admin-handler/protected`: without a session a GET redirects to the login; a POST needs a same-site request, a session and `csrf_token` (else 403). Any new admin route must use it. Outcomes show via `?done=saved|deleted` on the list. The Preview button is a POST that renders the body without saving.
+- Editor routes, per section (`projects`, `logbook`): `/admin/<section>` (list with drafts, all languages), `/admin/<section>/new`, `/admin/<section>/:lang/:stem` and `.../delete`, each page GET and POST. A bad language or file name, or a missing file, is the 404 page. Every one goes through `admin-handler/protected`: without a session a GET redirects to the login; a POST needs a same-site request, a session and `csrf_token` (else 403). Any new admin route must use it, through `protected-endpoint` or `upload-endpoint`, which also turn away a POST without a session or from another site before reading its body. Outcomes show via `?done=saved|deleted` on the list. The Preview button is a POST that renders the body without saving.
 - The editor writes to `CONTENT_DIR`. New files are `<date>-<slug or title>.md` and never overwrite; edits keep the file name and language. Saves go through a `.<name>.md.tmp` file and an atomic move that keeps the permissions; saving never recreates a deleted file. Delete moves the file to `CONTENT_DIR/.trash/<section>/<lang>/<UTC stamp>-<file>` (gitignored, restored by hand). Saving rewrites the frontmatter in a fixed order: unknown fields are kept (`:extra`), but comments, lines without a `:` and empty known fields are dropped. Editor text loses control characters but keeps format characters (emoji joiners, soft hyphens).
+- Media routes: `/admin/media` (list; `?q=` searches, `?path=` shows one existing image on top, `?done=uploaded|renamed|deleted`) and POST `/admin/media/upload`, `.../rename`, `.../delete`. Images live in `STATIC_DIR/img/<section>/<folder>/`. Errors re-render the page; success redirects. A taken upload name gets `-2`, `-3`, …; a rename keeps the extension; trash has no confirmation page and moves to `CONTENT_DIR/.trash/media/<section>/<folder>/<UTC stamp>-<file>` (restored by hand). Uploads are limited to 5 MB (`admin-image/max-upload-bytes`); a larger one gets Ring's plain-text 413.
+- `upload-endpoint` parses multipart forms into memory and copies the text fields into `:form-params`, so `protected` and the "only `:form-params`" rule work unchanged; the file stays in `:multipart-params`. Ring's `:max-file-count` counts every part, text fields included.
+- The editor's image picker sits below the form, outside it. Without the script it lists read-only Markdown snippets; `client/media_picker` adds the filter (`media_search.cljc`), Insert and Copy. Insert dispatches `input`, which the live preview listens for. The media page works entirely without JavaScript.
 - Error pages (`views/error.clj`) use the normal layout and `error_<status>_*` strings. Outside a language route the language comes from the URL prefix (`i18n/lang-of-path`). `middleware/wrap-exceptions` logs anything thrown to stderr, answers with the 500 page (no details in the body) and falls back to plain text if that page fails too. It sits inside the security headers wrapper.
 - Every route is added once per language (`i18n/path`: English unprefixed, German under `/de`); fixed pages are listed in `handler/pages`. Views receive `{:lang :text :about-md :nav-sections}`, plus `:entries` (lists) or `:entry` (details, logbook also `:related-project`). The handler does the file reading; views stay pure. look strings up with `i18n/t`, which throws on a missing key.
 - `handler/app` loads translations and page text (`resources/content/`) once, and fails if the languages' key sets differ, English page text is missing or the content directory doesn't exist. The REPL dev server rebuilds the handler per request, so page text edits show on reload; the jar needs a rebuild.
@@ -188,7 +197,8 @@ Personal overrides go in `.claude/settings.local.json` (gitignored).
 - Form tokens (`<ms>.<nonce>.<HMAC>`) replace Flask's session cookie: no cookies, 24 h lifetime, one successful use. Cross-site POSTs are rejected by `Sec-Fetch-Site` and `Origin`; requests with neither header pass on to the other checks.
 - Admin sessions are a signed cookie (`<expires ms>.<nonce>.<HMAC>`, 12 h; `HttpOnly`, `SameSite=Strict`, `Path=/admin`, `Secure` in production), so there is no server-side state. The key is derived from `SECRET_KEY` and `ADMIN_PASSWORD`: contact form tokens aren't sessions, and changing either ends all sessions. Logout only clears the browser's cookie: a copied one stays valid until it expires. Without a set `SECRET_KEY` (development), restarts log the admin out.
 - Admin POSTs with a session need its `csrf_token` (an HMAC of the cookie); protected POST routes must check the session first. Login and logout also reject cross-site requests; for logout this matters because a request without a session clears the cookie. `next` only accepts plain `/admin/...` paths.
-- Editor file paths are built only from a known section, a known language and a stem matching `[a-z0-9][a-z0-9_-]*`, and the file must really be in that directory (a symlink leading out is refused). Editor form values are single lines, so they can't add frontmatter fields. The body limit for editor POSTs is 2.5 MB (login and logout: 16 KB).
+- Uploads are images by name and content: the extension must be jpg, jpeg, png, webp or gif and the first bytes must match it. No SVG (it can run scripts). This checks the signature, not the whole file; `nosniff` keeps browsers from reading it as anything else. Names and folders must match `admin-image`'s rules (listing, upload, rename and trash use the same ones), paths are built only from checked parts, symlinks leading out are refused, and uploads use `CREATE_NEW`, so nothing is overwritten. Trash is outside `STATIC_DIR` because everything there is public.
+- Editor file paths are built only from a known section, a known language and a stem matching `[a-z0-9][a-z0-9_-]*`, and the file must really be in that directory (a symlink leading out is refused). Editor form values are single lines, so they can't add frontmatter fields. The body limit is 2.5 MB for editor POSTs, 5 MB plus 64 KB for uploads and 16 KB for login, logout, rename and trash.
 - There is deliberately no global login limit (it would let anyone lock the admin out); the 24-character minimum is what stops guessing spread over many addresses. Failed logins log `admin login ip=… reason=…` to stderr, never the password.
 - Rate limits count IPv4 addresses and IPv6 /64 blocks, using only the last `X-Forwarded-For` entry (trusted because Jetty listens on localhost behind Nginx). At most 10 000 clients are tracked; new ones are denied beyond that. The global cap protects the mailbox and SMTP account, at the price that a flood can block real messages for a while.
 - Blocked submissions log one tab-separated `spam ip=… reason=… email=…` line to stderr (journald). Repeated rate limit, global cap and cross-site rejections are not logged every time.

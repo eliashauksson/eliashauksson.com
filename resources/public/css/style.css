@@ -1101,17 +1101,21 @@ a.btn { display: inline-block; text-decoration: none; }
   }
 }
 
-.admin-editor-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 20px;
-  align-items: start;
+.admin-media-picker summary {
+  cursor: pointer;
+  font-weight: 700;
 }
 
-.admin-media-picker {
-  position: sticky;
-  top: 20px;
-  margin-top: 0;
+.admin-media-picker .admin-picker-filter {
+  margin-bottom: 12px;
+}
+
+/* These set their own `display`, which would override `hidden`. */
+.admin-picker-item[hidden],
+.admin-picker-filter[hidden],
+[data-media-insert][hidden],
+[data-media-copy][hidden] {
+  display: none;
 }
 
 .admin-uploaded-media {
@@ -1119,6 +1123,12 @@ a.btn { display: inline-block; text-decoration: none; }
   grid-template-columns: 120px minmax(0, 1fr);
   gap: 14px;
   align-items: start;
+  margin-bottom: 24px;
+}
+
+.admin-uploaded-media > div {
+  display: grid;
+  gap: 12px;
 }
 
 .admin-uploaded-media img,
@@ -1269,14 +1279,11 @@ a.btn { display: inline-block; text-decoration: none; }
 
   .admin-header--split,
   .admin-grid,
-  .admin-editor-layout,
   .admin-stats { grid-template-columns: 1fr; }
 
   .admin-header--split,
   .admin-panel__header--split,
   .admin-search { display: grid; }
-
-  .admin-media-picker { position: static; }
 
   .admin-uploaded-media { grid-template-columns: 1fr; }
   .admin-uploaded-media img { max-width: 100%; grid-row: auto; }

@@ -3,6 +3,7 @@
   (:require [clojure.java.io :as io]
             [eliashauksson.admin-editor :as admin-editor]
             [eliashauksson.admin-handler :as admin-handler]
+            [eliashauksson.admin-media :as admin-media]
             [eliashauksson.contact-handler :as contact-handler]
             [eliashauksson.content :as content]
             [eliashauksson.entries :as entries]
@@ -114,7 +115,8 @@
   (when admin-password
     (let [admin (admin-handler/services config)]
       (concat (admin-handler/routes admin)
-              (admin-editor/routes admin not-found)))))
+              (admin-editor/routes admin not-found)
+              (admin-media/routes admin)))))
 
 (defn- check-content-dir [{:keys [content-dir]}]
   ;; A wrong path would otherwise just look like a site without any entries.

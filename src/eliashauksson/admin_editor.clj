@@ -5,6 +5,7 @@
   (:require [eliashauksson.admin-entry :as admin-entry]
             [eliashauksson.admin-files :as files]
             [eliashauksson.admin-handler :as admin]
+            [eliashauksson.admin-media-files :as media-files]
             [eliashauksson.entries :as entries]
             [eliashauksson.i18n :as i18n]
             [eliashauksson.markdown :as markdown]
@@ -43,26 +44,30 @@
 
 (defn- editor
   "The editor page. `page` adds to `view/render-editor`'s options."
-  [{:keys [uri]} csrf page]
-  (admin/html 200 (view/render-editor (assoc page :csrf csrf :action uri))))
+  [{:keys [static-dir]} {:keys [uri]} csrf page]
+  (admin/html 200 (view/render-editor
+                   (assoc page
+                          :csrf csrf
+                          :action uri
+                          :images (media-files/list-images static-dir)))))
 
 (defn- preview? [{params :form-params}]
   (= "preview" (get params "action")))
 
-(defn- show-preview [request csrf {:keys [form] :as page}]
-  (editor request csrf (assoc page :preview (markdown/render (:body form)))))
+(defn- show-preview [admin request csrf {:keys [form] :as page}]
+  (editor admin request csrf (assoc page :preview (markdown/render (:body form)))))
 
 (defn- new-entry [section]
-  (fn [{:keys [clock]} request csrf]
+  (fn [{:keys [clock] :as admin} request csrf]
     (let [today (LocalDate/ofInstant (Instant/ofEpochMilli (clock)) ZoneOffset/UTC)]
-      (editor request csrf
+      (editor admin request csrf
               {:section section
                :lang i18n/default-lang
                :new? true
                :form (assoc (admin-entry/empty-form section) :date (str today))}))))
 
 (defn- create-entry [section]
-  (fn [{:keys [content-dir]} {params :form-params :as request} csrf]
+  (fn [{:keys [content-dir] :as admin} {params :form-params :as request} csrf]
     (let [lang (parse-lang (get params "lang"))
           form (admin-entry/params->form section params)
           page {:section section
@@ -70,17 +75,17 @@
                 :new? true
                 :form form}]
       (if (preview? request)
-        (show-preview request csrf page)
+        (show-preview admin request csrf page)
         (let [errors (cond-> (admin-entry/validate section form)
                        (not lang) (conj "Choose a language."))]
           (if (seq errors)
-            (editor request csrf (assoc page :errors errors))
+            (editor admin request csrf (assoc page :errors errors))
             (let [stem (admin-entry/new-file-stem form)]
               (if (files/create! content-dir section lang stem
                                  (admin-entry/form->source section form))
                 (do (log-change "created" section lang stem)
                     (done section "saved"))
-                (editor request csrf (assoc page :errors [exists-message]))))))))))
+                (editor admin request csrf (assoc page :errors [exists-message]))))))))))
 
 (defn- for-file
   "Calls `(f admin request csrf file)` with the file the path names and its
@@ -96,23 +101,23 @@
         (not-found request)))))
 
 (defn- edit-entry [section]
-  (fn [_admin request csrf {:keys [lang stem current]}]
-    (editor request csrf {:section section :lang lang :file (str stem ".md")
-                          :form current})))
+  (fn [admin request csrf {:keys [lang stem current]}]
+    (editor admin request csrf {:section section :lang lang :file (str stem ".md")
+                                :form current})))
 
 (defn- update-entry [section not-found]
-  (fn [{:keys [content-dir]} {params :form-params :as request} csrf
+  (fn [{:keys [content-dir] :as admin} {params :form-params :as request} csrf
        {:keys [lang stem current]}]
     (let [form (assoc (admin-entry/params->form section params)
                       ;; Fields without an input come from the file itself.
                       :extra (:extra current))
           page {:section section :lang lang :file (str stem ".md") :form form}]
       (if (preview? request)
-        (show-preview request csrf page)
+        (show-preview admin request csrf page)
         (let [errors (admin-entry/validate section form)]
           (cond
             (seq errors)
-            (editor request csrf (assoc page :errors errors))
+            (editor admin request csrf (assoc page :errors errors))
 
             (files/save! content-dir section lang stem
                          (admin-entry/form->source section form))
@@ -142,8 +147,7 @@
   "The editor's routes for each section. `not-found` answers for a file that
   isn't there."
   [admin not-found]
-  (let [handler (fn [f]
-                  (admin/endpoint admin (admin/protected f) max-body-bytes))]
+  (let [handler #(admin/protected-endpoint admin % max-body-bytes)]
     (for [section entries/sections
           :let [base (str "/admin/" (name section))
                 on-file #(handler (for-file section not-found %))]

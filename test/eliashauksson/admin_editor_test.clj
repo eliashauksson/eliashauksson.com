@@ -106,6 +106,13 @@
         (is (= 403 (:status (send-request request))) path)))
     (is (= before (files)))))
 
+(deftest strangers-are-refused-before-their-body-is-read
+  (let [huge (assoc entry "body" (str/join (repeat (* 3 1024 1024) "a")))]
+    (binding [*session* nil]
+      (is (= 403 (:status (send-request (mock/request :post "/admin/projects/new" huge))))))
+    ;; The same body with a session gets as far as the size limit.
+    (is (= 413 (:status (post "/admin/projects/new" huge))))))
+
 (deftest every-editor-page-loads
   (doseq [path editor-paths]
     (let [response (get-page path)]

@@ -10,6 +10,8 @@
             [eliashauksson.request :as request]
             [eliashauksson.views.admin :as view]
             [ring.middleware.cookies :as cookies]
+            [ring.middleware.multipart-params :as multipart]
+            [ring.middleware.multipart-params.byte-array :as byte-array-store]
             [ring.middleware.params :as params]
             [ring.util.codec :as codec]
             [ring.util.response :as response]))
@@ -26,12 +28,13 @@
 (defn services
   "The admin pages' dependencies and state. The login limits live in memory, so
   they start over with every call. `:clock` is there for tests."
-  [{:keys [secret-key admin-password production? clock content-dir]}]
+  [{:keys [secret-key admin-password production? clock content-dir static-dir]}]
   (when-not (and secret-key admin-password)
     (throw (ex-info "The admin pages need :secret-key and :admin-password" {})))
   {:signing-key (session/signing-key secret-key admin-password)
    :password admin-password
    :content-dir content-dir
+   :static-dir static-dir
    :production? production?
    :clock (or clock #(System/currentTimeMillis))
    :login-limiter (rate-limit/limiter login-limits)})
@@ -154,23 +157,85 @@
   {"Cache-Control" "no-store"
    "X-Robots-Tag" "noindex, nofollow"})
 
+(defn- wrap-private
+  "Keeps every response out of caches and search engines."
+  [handler]
+  (fn [request]
+    (update (handler request) :headers merge private-headers)))
+
+(defn- wrap-form
+  "Parses cookies and the form, and refuses a body over `max-bytes`."
+  [handler max-bytes]
+  (-> handler
+      cookies/wrap-cookies
+      (params/wrap-params {:encoding "UTF-8"})
+      (middleware/wrap-max-body max-bytes)))
+
 (defn endpoint
-  "The Ring handler for `(f admin request)`: parses the form and cookies,
-  refuses a body over `max-bytes` and keeps the response out of caches."
+  "The Ring handler for `(f admin request)`, open to anyone: parses the form and
+  cookies, refuses a body over `max-bytes` and keeps the response out of caches."
   [admin f max-bytes]
-  (let [wrapped (-> #(f admin %)
-                    cookies/wrap-cookies
-                    (params/wrap-params {:encoding "UTF-8"})
-                    (middleware/wrap-max-body max-bytes))]
-    (fn [request]
-      (update (wrapped request) :headers merge private-headers))))
+  (-> #(f admin %)
+      (wrap-form max-bytes)
+      wrap-private))
+
+(defn- wrap-known-sender
+  "Refuses a POST without a session, or from another site, before its body is
+  read. Otherwise anyone could make the server hold megabytes in memory. Both
+  are in the headers; `protected` checks them again, with the CSRF token."
+  [handler admin]
+  (fn [{:keys [request-method] :as request}]
+    (if (and (= :post request-method)
+             (or (request/cross-site? request)
+                 (not (current-session admin (cookies/cookies-request request)))))
+      forbidden-response
+      (handler request))))
+
+(defn protected-endpoint
+  "Like `endpoint`, for a logged-in admin: `(f admin request csrf-token)`, see
+  `protected`."
+  [admin f max-bytes]
+  (let [guarded (protected f)]
+    (-> #(guarded admin %)
+        (wrap-form max-bytes)
+        (wrap-known-sender admin)
+        wrap-private)))
+
+(def ^:private max-upload-parts
+  "Ring counts every part of a form, not only files."
+  8)
+
+(defn- wrap-multipart-fields
+  "Puts a multipart form's text fields into `:form-params`, where `protected`
+  and the handlers look. Files stay in `:multipart-params` only."
+  [handler]
+  (fn [{:keys [multipart-params] :as request}]
+    (handler (update request :form-params merge
+                     (into {} (filter (comp string? val)) multipart-params)))))
+
+(defn upload-endpoint
+  "Like `protected-endpoint`, for a form that uploads a file. The file is held
+  in memory, as a map with `:filename` and `:bytes`."
+  [admin f {:keys [max-body-bytes max-file-bytes]}]
+  (let [guarded (protected f)]
+    (-> #(guarded admin %)
+        wrap-multipart-fields
+        (multipart/wrap-multipart-params
+         {:store (byte-array-store/byte-array-store)
+          :max-file-size max-file-bytes
+          :max-file-count max-upload-parts
+          :encoding "UTF-8"})
+        (wrap-form max-body-bytes)
+        (wrap-known-sender admin)
+        wrap-private)))
 
 (defn routes
   "The login, logout and dashboard routes. Admin routes aren't per language."
   [admin]
-  (let [handler #(endpoint admin % max-body-bytes)]
-    [["/admin" {:get (handler (protected dashboard))}]
-     ["/admin/" {:get (handler (protected dashboard))}]
+  (let [handler #(endpoint admin % max-body-bytes)
+        home (protected-endpoint admin dashboard max-body-bytes)]
+    [["/admin" {:get home}]
+     ["/admin/" {:get home}]
      ["/admin/login" {:get (handler show-login)
                       :post (handler log-in)}]
      ["/admin/logout" {:post (handler log-out)}]]))

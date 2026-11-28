@@ -85,7 +85,8 @@
            [:button.admin-link-button {:type "submit"} "Sign out"]]]
          [:div.admin-actions
           [:a.btn {:href "/admin/projects/new"} "New project"]
-          [:a.btn {:href "/admin/logbook/new"} "New logbook entry"]]
+          [:a.btn {:href "/admin/logbook/new"} "New logbook entry"]
+          [:a.admin-secondary-button {:href "/admin/media"} "Media"]]
          [:div.admin-stats
           (stat :projects projects)
           (stat :logbook logbook)]

@@ -42,3 +42,26 @@
                 (view/render-delete {:section :projects :csrf "t" :action "/x"
                                      :title "T" :file "t.md"})]]
     (is (not (str/includes? html "<script")))))
+
+(def ^:private image
+  {:section :projects
+   :folder "x"
+   :name "a.png"
+   :path "/static/img/projects/x/a.png"
+   :snippet "![alt text](/static/img/projects/x/a.png)"})
+
+(deftest the-picker-offers-snippets-with-buttons-waiting-for-the-script
+  (let [html (view/render-editor (assoc options :images [image]))]
+    (is (str/includes? html (str "value=\"" (:snippet image) "\"")))
+    (doseq [attribute ["data-media-insert" "data-media-copy" "data-media-filter"
+                       "data-media-no-match"]]
+      (is (str/includes? (str (tag html attribute)) "hidden") attribute))
+    (is (some? (tag html "data-search")))
+    (is (some? (tag html "data-snippet")))
+    ;; Outside the form, so its buttons and fields never submit the entry.
+    (is (< (str/index-of html "</form>") (str/index-of html "data-media-picker")))))
+
+(deftest an-empty-picker-says-so
+  (let [html (view/render-editor options)]
+    (is (str/includes? html "No images yet."))
+    (is (nil? (tag html "data-media-filter")))))

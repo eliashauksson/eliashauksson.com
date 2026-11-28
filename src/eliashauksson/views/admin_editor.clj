@@ -3,6 +3,7 @@
   JavaScript; with it, the editor's preview updates while typing."
   (:require [clojure.string :as str]
             [eliashauksson.i18n :as i18n]
+            [eliashauksson.media-search :as media-search]
             [eliashauksson.views.admin :as admin]))
 
 (def ^:private single-names {:projects "project" :logbook "logbook entry"})
@@ -126,10 +127,45 @@
     [:h2 "Preview"]]
    [:div.markdown-content {:data-preview-body true} preview]])
 
+(defn- picker-item [{:keys [folder path snippet section] file-name :name :as image}]
+  [:li.admin-picker-item {:data-snippet snippet
+                          :data-search (media-search/search-text image)}
+   [:img {:src path :alt "" :loading "lazy"}]
+   [:div.admin-picker-item__body
+    [:strong file-name]
+    [:span (name section) "/" folder]
+    [:input {:readonly true :value snippet
+             :aria-label (str "Markdown snippet for " file-name)}]
+    ;; Buttons need the script, which shows them.
+    [:div.admin-actions.admin-actions--compact
+     [:button.admin-secondary-button {:type "button" :data-media-insert true :hidden true}
+      "Insert"]
+     [:button.admin-link-button {:type "button" :data-media-copy true :hidden true}
+      "Copy"]]]])
+
+(defn- media-picker
+  "The images to put into the text. It sits outside the editor's form, so
+  nothing in it submits the entry."
+  [images]
+  [:details.admin-panel.admin-media-picker {:data-media-picker true}
+   [:summary "Images"]
+   [:p.admin-help
+    ;; In a new tab, so that unsaved text stays here.
+    [:a {:href "/admin/media" :target "_blank"} "Upload and manage images"]
+    ". Reload to see new ones, after saving your text."]
+   (if (seq images)
+     (list
+      [:input.admin-picker-filter
+       {:type "search" :data-media-filter true :hidden true
+        :aria-label "Filter images" :placeholder "filename, folder, section, or path"}]
+      [:ul.admin-picker-list (map picker-item images)]
+      [:p.admin-empty {:data-media-no-match true :hidden true} "No matching images."])
+     [:p.admin-empty "No images yet."])])
+
 (defn render-editor
   "The form for one entry. `:new?` asks for the language; otherwise `:file` is
-  shown. `:preview` is the body as Hiccup."
-  [{:keys [section new? file errors preview] :as options}]
+  shown. `:preview` is the body as Hiccup, `:images` what the picker offers."
+  [{:keys [section new? file errors preview images] :as options}]
   (let [title (str (if new? "New " "Edit ") (single-names section))]
     (admin/editor-page
      title
@@ -144,7 +180,9 @@
          (for [error errors]
            [:p.admin-flash.admin-flash--error error])])
       [:div.admin-live-layout
-       (editor-form options)
+       [:div.admin-editor-main
+        (editor-form options)
+        (media-picker images)]
        (preview-panel preview)]])))
 
 (defn render-delete
