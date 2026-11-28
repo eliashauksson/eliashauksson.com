@@ -679,6 +679,7 @@ a.btn { display: inline-block; text-decoration: none; }
   text-align: center;
   row-gap: 8px;
   letter-spacing: 0.5px;
+  padding: 0 20px;
 }
 .error-page h1 {
   margin: 0 0 6px;
