@@ -5,6 +5,7 @@
             [eliashauksson.client.media-picker :as media-picker]
             [eliashauksson.client.preview :as preview]
             [eliashauksson.client.slug-hint :as slug-hint]
+            [eliashauksson.client.text-edit :as text-edit]
             [eliashauksson.client.unsaved :as unsaved]))
 
 (defn init []
@@ -13,5 +14,6 @@
     (editor-mode/init!))
   (media-picker/init!)
   (slug-hint/init!)
+  (text-edit/init!)
   ;; Last, so that restored text reaches the others' listeners.
   (unsaved/init!))

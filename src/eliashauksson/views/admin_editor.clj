@@ -126,6 +126,7 @@
     ;; The script shows this.
     [:span.admin-muted {:data-save-state true :role "status" :hidden true}
      "Unsaved changes"]
+    [:span.admin-muted {:data-text-stats true}]
     (when file
       [:code file])]
    [:div.admin-editor-bar__actions
@@ -172,8 +173,11 @@
        ;; Browsers drop a newline right after the tag, so one is added to keep
        ;; the body's own.
        [:textarea {:id "body" :name "body" :rows 22
-                   :placeholder "Write in Markdown"}
-        "\n" (:body form)]]]
+                   :placeholder "Write in Markdown"
+                   :aria-describedby "body-help"}
+        "\n" (:body form)]
+       [:p#body-help.admin-help
+        "Markdown: # to ### headings, **bold**, *italic*, [text](url), lists with -."]]]
      [:details.admin-panel.admin-editor-details {:open true :data-details true}
       [:summary "Details"]
       [:div.admin-form

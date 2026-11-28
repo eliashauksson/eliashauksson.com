@@ -2,6 +2,7 @@
   "The admin editor's image picker: filtering, and putting an image's Markdown
   into the text. Without JavaScript the snippets can be copied by hand."
   (:require [clojure.string :as str]
+            [eliashauksson.client.text-edit :as text-edit]
             [eliashauksson.media-search :as media-search]))
 
 (defn insert-snippet
@@ -32,11 +33,7 @@
                                                (.-selectionStart textarea)
                                                (.-selectionEnd textarea)
                                                snippet)]
-    (set! (.-value textarea) value)
-    (.focus textarea)
-    (.setSelectionRange textarea cursor cursor)
-    ;; Setting the value doesn't fire this, and the live preview waits for it.
-    (.dispatchEvent textarea (js/Event. "input" #js {:bubbles true}))))
+    (text-edit/apply! textarea {:value value :start cursor :end cursor})))
 
 (defn- filter! [picker query]
   (let [items (elements picker "[data-search]")]

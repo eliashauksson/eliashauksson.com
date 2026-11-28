@@ -1003,6 +1003,7 @@ a.btn { display: inline-block; text-decoration: none; }
 
 .admin-field textarea {
   min-height: 420px;
+  field-sizing: content;
   resize: vertical;
   font-family: var(--mono);
   font-size: 14px;
