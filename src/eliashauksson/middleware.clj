@@ -51,6 +51,24 @@
       (when-let [response (handler request)]
         (update response :headers #(merge headers %))))))
 
+(def ^:private too-large-response
+  {:status 413
+   :headers {"Content-Type" "text/plain; charset=utf-8"}
+   :body "413 Content Too Large"})
+
+(defn wrap-max-body
+  "Answers 413 to a request body over `limit` bytes. It reads the body itself,
+  because a chunked request doesn't announce its length."
+  [handler limit]
+  (fn [{:keys [headers ^java.io.InputStream body] :as request}]
+    (if (some-> (get headers "content-length") parse-long (> limit))
+      too-large-response
+      (let [content (some-> body (.readNBytes (inc limit)))]
+        (if (and content (> (alength content) limit))
+          too-large-response
+          (handler (cond-> request
+                     content (assoc :body (java.io.ByteArrayInputStream. content)))))))))
+
 (defn- log-failure [{:keys [request-method uri]} error]
   (binding [*out* *err*]
     (println "Request failed:" (str/upper-case (name request-method)) uri)

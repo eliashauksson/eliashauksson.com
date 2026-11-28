@@ -7,6 +7,7 @@
 
 (def ^:private config
   {:production? false
+   :secret-key "test-secret"
    :content-dir "test/fixtures/content"
    :static-dir "test/fixtures/static"})
 
@@ -105,7 +106,7 @@
   (is (= 404 (:status (get-path "/static/../eliashauksson/handler.clj")))))
 
 (deftest every-response-has-security-headers
-  (doseq [path ["/home" "/de/home" "/about" "/projects" "/de/projects/alpha" "/logbook" "/de/logbook/linked" "/static/img/test.svg" "/health" "/does-not-exist" "/static/css/style.css"]]
+  (doseq [path ["/home" "/de/home" "/about" "/contact" "/projects" "/de/projects/alpha" "/logbook" "/de/logbook/linked" "/static/img/test.svg" "/health" "/does-not-exist" "/static/css/style.css"]]
     (is (= "DENY" (get-in (get-path path) [:headers "X-Frame-Options"]))
         (str "missing header on " path))))
 

@@ -11,6 +11,6 @@
   (jetty/run-jetty ring-handler {:port port :host "127.0.0.1" :join? join?}))
 
 (defn -main [& _args]
-  (let [config (config/load-config)]
+  (let [config (config/startup-checks (config/load-config))]
     (println (str "Listening on http://127.0.0.1:" (:port config)))
     (start-server (handler/app config) config :join? true)))

@@ -1,6 +1,7 @@
 (ns eliashauksson.handler
   "Routing: maps URLs to page handlers and serves static assets."
   (:require [clojure.java.io :as io]
+            [eliashauksson.contact-handler :as contact-handler]
             [eliashauksson.content :as content]
             [eliashauksson.entries :as entries]
             [eliashauksson.i18n :as i18n]
@@ -61,7 +62,7 @@
 (defn- language-routes
   "One language's routes. `base-context` holds what never changes: the language,
   its strings and the Markdown source of the about page."
-  [{:keys [content-dir] :as config} {:keys [lang] :as base-context}]
+  [{:keys [content-dir] :as config} contact {:keys [lang] :as base-context}]
   (let [;; Adds what has to be looked up again on every request: the navbar only
         ;; links to sections that have entries right now.
         handler (fn [make-handler]
@@ -69,12 +70,19 @@
                     (let [context (assoc base-context :nav-sections
                                          (entries/visible-sections content-dir lang))]
                       ((make-handler context) request))))
-        route (fn [page-path make-handler]
-                [(i18n/path lang page-path) {:get (handler make-handler)}])]
+        ;; `submit` is the optional POST counterpart.
+        route (fn route
+                ([page-path make-handler]
+                 [(i18n/path lang page-path) {:get (handler make-handler)}])
+                ([page-path make-handler submit]
+                 (assoc-in (route page-path make-handler) [1 :post] (handler submit))))]
     (concat
      (for [[page-path render] pages]
        (route page-path (fn [context] (fn [_] (html (render context))))))
-     [(route "/projects"
+     [(route "/contact"
+             #(contact-handler/show contact %)
+             #(contact-handler/submit contact %))
+      (route "/projects"
              #(entry-list-handler config :projects projects/render-list %))
       (route "/projects/:slug"
              #(entry-handler config :projects projects/render-detail % (constantly nil)))
@@ -85,16 +93,16 @@
                              (fn [entry]
                                {:related-project (related-project config lang entry)})))])))
 
-(defn routes [config translations about]
+(defn routes [config contact translations about]
   (into [["/" (redirect-to "/home")]
          ["/de" (redirect-to "/de/home")]
          ["/de/" (redirect-to "/de/home")]
          ["/health" {:get (fn [_] (-> (response/response "ok")
                                       (response/content-type "text/plain")))}]]
         (mapcat (fn [lang]
-                  (language-routes config {:lang lang
-                                           :text (get translations lang)
-                                           :about-md (get about lang)})))
+                  (language-routes config contact {:lang lang
+                                                   :text (get translations lang)
+                                                   :about-md (get about lang)})))
         i18n/languages))
 
 (defn- check-content-dir [{:keys [content-dir]}]
@@ -114,7 +122,10 @@
                                      status))
         not-found #(error-page % 404)]
     (-> (ring/ring-handler
-         (ring/router (routes config translations (content/load-localized "about.md")))
+         (ring/router (routes config
+                              (contact-handler/services config)
+                              translations
+                              (content/load-localized "about.md")))
          (ring/routes
           ;; Assets are served at /static/, matching the URLs Nginx serves
           ;; directly in production: first those shipped under resources/public,

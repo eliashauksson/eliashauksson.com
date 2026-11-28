@@ -3,7 +3,8 @@
             [clojure.test :refer [deftest is testing]]
             [eliashauksson.views.layout :as layout]))
 
-(def ^:private text {:nav_home "Home label" :nav_about "About label"})
+(def ^:private text
+  {:nav_home "Home label" :nav_about "About label" :nav_contact "Contact label"})
 
 (defn- render [opts & content]
   (apply layout/page (merge {:lang :en :text text :path "/home"} opts) content))
@@ -40,7 +41,7 @@
 
 (deftest localizes-the-shell
   (let [html (render {:title "X" :current-page :home :lang :de
-                      :text {:nav_home "Start" :nav_about "Über mich"}})]
+                      :text {:nav_home "Start" :nav_about "Über mich" :nav_contact "Kontakt"}})]
     (is (str/includes? html "<html lang=\"de\">"))
     (is (str/includes? html "<a class=\"active\" href=\"/de/home\">Start</a>"))
     (is (str/includes? html "<a href=\"/de/home\">Hauksson</a>"))))

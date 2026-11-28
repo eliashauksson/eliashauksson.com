@@ -18,6 +18,10 @@ make run      # http://127.0.0.1:3000
 
 For interactive development run `make repl` and evaluate `(go)`, with `make watch` in a second terminal for ClojureScript.
 
+## Contact form mail
+
+The contact form sends over SMTP, configured with environment variables (`.env.example` lists them; `.env` files are not loaded by the app). To send from your machine, export them before starting, e.g. `set -a; . ./.env; set +a; make run`. Without them the form shows a send error and the reason is logged. Production also needs `APP_ENV=production` and a `SECRET_KEY` of at least 32 characters (`openssl rand -hex 32`).
+
 ## Writing projects and logbook entries
 
 Add a Markdown file to `content/projects/<lang>/` or `content/logbook/<lang>/` (`en` or `de`). The running site picks it up on the next request.

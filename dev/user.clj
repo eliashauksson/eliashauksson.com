@@ -16,7 +16,7 @@
 
 (defn go []
   (halt)
-  (let [config (assoc (config/load-config) :dev? true)
+  (let [config (assoc (config/startup-checks (config/load-config)) :dev? true)
         reloading-handler (fn [request] ((handler/app config) request))]
     (reset! server (main/start-server reloading-handler config))
     (println (str "Dev server on http://127.0.0.1:" (:port config)))))

@@ -12,7 +12,8 @@
   [{:page :home :label-key :nav_home :path "/home"}
    {:page :about :label-key :nav_about :path "/about"}
    {:page :projects :label-key :nav_projects :path "/projects" :section :projects}
-   {:page :logbook :label-key :nav_logbook :path "/logbook" :section :logbook}])
+   {:page :logbook :label-key :nav_logbook :path "/logbook" :section :logbook}
+   {:page :contact :label-key :nav_contact :path "/contact"}])
 
 (defn- visible-nav-items [nav-sections]
   (filter (fn [{:keys [section]}]

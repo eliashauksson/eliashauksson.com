@@ -1,18 +1,41 @@
 (ns eliashauksson.config-test
-  (:require [clojure.test :refer [deftest is testing]]
+  (:require [clojure.string :as str]
+            [clojure.test :refer [deftest is testing]]
             [eliashauksson.config :as config]))
 
+(def ^:private secret (apply str (repeat 32 "s")))
+
 (deftest from-env-defaults
-  (is (= {:port 3000 :production? false :content-dir "content" :static-dir "static"}
+  (is (= {:port 3000 :production? false :content-dir "content" :static-dir "static"
+          :secret-key nil
+          :mail {:server nil :port nil :username nil :password nil
+                 :use-tls? true :use-ssl? false :default-sender nil :recipient nil}}
          (config/from-env {}))))
 
 (deftest from-env-reads-values
-  (is (= {:port 8000 :production? true :content-dir "/srv/content" :static-dir "/srv/static"}
-         (config/from-env {"PORT" "8000" "APP_ENV" "production"
-                           "CONTENT_DIR" "/srv/content" "STATIC_DIR" "/srv/static"}))))
+  (is (= {:port 8000 :production? true :content-dir "/srv/content" :static-dir "/srv/static"
+          :secret-key secret}
+         (dissoc (config/from-env {"PORT" "8000" "APP_ENV" "production" "SECRET_KEY" secret
+                                   "CONTENT_DIR" "/srv/content" "STATIC_DIR" "/srv/static"})
+                 :mail))))
+
+(deftest reads-mail-settings
+  (is (= {:server "smtp.example.com" :port 465 :username "u" :password "p"
+          :use-tls? false :use-ssl? true :default-sender "from@x.y" :recipient "to@x.y"}
+         (:mail (config/from-env {"MAIL_SERVER" "smtp.example.com" "MAIL_PORT" "465"
+                                  "MAIL_USERNAME" "u" "MAIL_PASSWORD" "p"
+                                  "MAIL_USE_TLS" "0" "MAIL_USE_SSL" " Yes "
+                                  "MAIL_DEFAULT_SENDER" "from@x.y" "MAIL_RECIPIENT" "to@x.y"}))))
+  (is (nil? (get-in (config/from-env {"MAIL_PORT" ""}) [:mail :port]))))
 
 (deftest only-production-app-env-enables-production
   (is (false? (:production? (config/from-env {"APP_ENV" "staging"})))))
+
+(deftest production-needs-a-long-secret
+  (doseq [short-secret [nil "" (subs secret 1)]]
+    (is (thrown-with-msg? clojure.lang.ExceptionInfo #"SECRET_KEY"
+                          (config/from-env (cond-> {"APP_ENV" "production"}
+                                             short-secret (assoc "SECRET_KEY" short-secret)))))))
 
 (deftest invalid-port-fails-fast
   (testing "non-numeric"
@@ -20,4 +43,26 @@
                           (config/from-env {"PORT" "abc"}))))
   (testing "out of range"
     (is (thrown? clojure.lang.ExceptionInfo (config/from-env {"PORT" "0"})))
-    (is (thrown? clojure.lang.ExceptionInfo (config/from-env {"PORT" "70000"})))))
+    (is (thrown? clojure.lang.ExceptionInfo (config/from-env {"PORT" "70000"}))))
+  (testing "mail port"
+    (is (thrown-with-msg? clojure.lang.ExceptionInfo #"MAIL_PORT"
+                          (config/from-env {"MAIL_PORT" "abc"})))))
+
+(defn- startup [env]
+  (let [log (java.io.StringWriter.)
+        result (binding [*err* log]
+                 (config/startup-checks (config/from-env env)))]
+    [result (str log)]))
+
+(deftest startup-checks-make-up-a-missing-secret
+  (let [[{:keys [secret-key]} log] (startup {})]
+    (is (= 64 (count secret-key)))
+    (is (str/includes? log "SECRET_KEY"))
+    (is (str/includes? log "MAIL_SERVER"))
+    (is (not= secret-key (:secret-key (first (startup {})))))))
+
+(deftest startup-checks-keep-a-set-secret-and-stay-quiet
+  (let [[result log] (startup {"SECRET_KEY" "mine" "MAIL_SERVER" "s" "MAIL_PORT" "587"
+                               "MAIL_USERNAME" "me@x.y"})]
+    (is (= "mine" (:secret-key result)))
+    (is (= "" log))))
