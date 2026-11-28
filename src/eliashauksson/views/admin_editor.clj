@@ -1,0 +1,159 @@
+(ns eliashauksson.views.admin-editor
+  "The admin pages for listing, editing and deleting content. They work without
+  JavaScript."
+  (:require [clojure.string :as str]
+            [eliashauksson.i18n :as i18n]
+            [eliashauksson.views.admin :as admin]))
+
+(def ^:private single-names {:projects "project" :logbook "logbook entry"})
+
+(defn- section-path [section]
+  (str "/admin/" (name section)))
+
+(defn- file-path [{:keys [section lang stem]}]
+  (str (section-path section) "/" (name lang) "/" stem))
+
+(defn- csrf-field [csrf]
+  [:input {:type "hidden" :name "csrf_token" :value csrf}])
+
+(defn- row-actions [{:keys [section lang slug draft? editable?] :as entry}]
+  [:div.admin-row-actions
+   (when editable?
+     (list [:a {:href (file-path entry)} "Edit"]
+           [:a {:href (str (file-path entry) "/delete")} "Delete"]))
+   (when-not (or draft? (str/blank? slug))
+     [:a {:href (i18n/path lang (str "/" (name section) "/" slug))} "Open"])])
+
+(defn- row [{:keys [lang title status date slug draft? file] :as entry}]
+  [:tr
+   [:td [:strong title]
+    (when (seq status)
+      (list " " [:span.admin-muted status]))]
+   [:td (str/upper-case (name lang))]
+   [:td date]
+   [:td [:code slug]]
+   [:td (if draft? "Yes" "No")]
+   [:td [:code file]]
+   [:td (row-actions entry)]])
+
+(defn render-list
+  "A section's files. `:message` reports what was just done."
+  [{:keys [section entries message]}]
+  (let [label (admin/section-labels section)]
+    (admin/page
+     label
+     [:section.admin-page
+      [:header.admin-header.admin-header--split
+       [:div
+        [:a.content-back {:href "/admin"} "Admin"]
+        [:h1 label]]
+       [:div.admin-actions.admin-actions--compact
+        [:a.btn {:href (str (section-path section) "/new")}
+         "New " (single-names section)]]]
+      (when message
+        [:div.admin-flashes
+         [:p.admin-flash.admin-flash--success {:role "status"} message]])
+      (if (seq entries)
+        [:div.admin-table-wrap
+         [:table.admin-table
+          [:thead
+           [:tr (for [heading ["Title" "Lang" "Date" "Slug" "Draft" "File" "Actions"]]
+                  [:th heading])]]
+          [:tbody (map row entries)]]]
+        [:p.admin-empty "No Markdown files found."])])))
+
+(defn- field
+  "A labelled input for the form field `k`."
+  [form k label attributes]
+  (let [id (name k)]
+    [:div.admin-field
+     [:label {:for id} label]
+     [:input (merge {:id id :name id :value (get form k)} attributes)]]))
+
+(def ^:private slug-pattern "[a-z0-9]+(-[a-z0-9]+)*")
+
+(defn- language-field [lang]
+  [:div.admin-field
+   [:label {:for "lang"} "Language"]
+   [:select {:id "lang" :name "lang"}
+    (for [option i18n/languages]
+      [:option {:value (name option) :selected (= option lang)}
+       (str/upper-case (name option))])]])
+
+(defn- editor-form [{:keys [section lang new? form csrf action]}]
+  (let [projects? (= :projects section)]
+    [:form.admin-form.admin-editor {:method "post" :action action}
+     (csrf-field csrf)
+     [:div.admin-grid
+      (field form :title "Title" {:required true})
+      (field form :slug (if projects? "Slug" "Slug (optional)") {:pattern slug-pattern})
+      (field form :date "Date" {:type "date" :required true})
+      (if projects?
+        (field form :status "Status" {})
+        (field form :related_project "Related project" {:pattern slug-pattern}))
+      (when new?
+        (language-field lang))]
+     (field form :summary "Summary" {})
+     (field form :tags "Tags" {:placeholder "electronics, bikepacking"})
+     (when projects?
+       (list
+        (field form :links "Links"
+               {:placeholder "Source code | https://github.com/example/repo"})
+        (field form :cover_image "Cover image"
+               {:placeholder "/static/img/projects/slug/image.jpg"})))
+     [:label.admin-checkbox
+      [:input {:type "checkbox" :name "draft" :checked (:draft form)}]
+      "Draft"]
+     [:div.admin-field
+      [:label {:for "body"} "Markdown body"]
+      ;; Browsers drop a newline right after the tag, so one is added to keep
+      ;; the body's own.
+      [:textarea {:id "body" :name "body" :rows 22} "\n" (:body form)]]
+     [:div.admin-actions
+      ;; First, so that pressing Enter in a field saves.
+      [:button.btn {:type "submit" :name "action" :value "save"} "Save"]
+      [:button.admin-secondary-button
+       {:type "submit" :name "action" :value "preview" :formnovalidate true}
+       "Preview"]]]))
+
+(defn render-editor
+  "The form for one entry. `:new?` asks for the language; otherwise `:file` is
+  shown. `:preview` is the body as Hiccup."
+  [{:keys [section new? file errors preview] :as options}]
+  (let [title (str (if new? "New " "Edit ") (single-names section))]
+    (admin/page
+     title
+     [:section.admin-page
+      [:header.admin-header
+       [:a.content-back {:href (section-path section)} (admin/section-labels section)]
+       [:h1 title]
+       (when file
+         [:p [:code file]])]
+      (when (seq errors)
+        [:div.admin-flashes {:role "alert"}
+         (for [error errors]
+           [:p.admin-flash.admin-flash--error error])])
+      (editor-form options)
+      (when preview
+        [:section.admin-panel.admin-preview
+         [:div.admin-panel__header
+          [:h2 "Preview"]]
+         [:div.markdown-content preview]])])))
+
+(defn render-delete
+  [{:keys [section csrf action title file]}]
+  (let [heading (str "Delete " (single-names section))]
+    (admin/page
+     heading
+     [:section.admin-page.admin-page--narrow
+      [:header.admin-header
+       [:a.content-back {:href (section-path section)} (admin/section-labels section)]
+       [:h1 heading]]
+      [:div.admin-panel
+       [:p "Move this file to trash?"]
+       [:p [:strong title]]
+       [:p [:code file]]
+       [:form.admin-actions {:method "post" :action action}
+        (csrf-field csrf)
+        [:button.admin-danger-button {:type "submit"} "Move to trash"]
+        [:a.admin-secondary-button {:href (section-path section)} "Cancel"]]]])))

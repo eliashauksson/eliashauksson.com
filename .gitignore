@@ -15,5 +15,8 @@ target/
 node_modules/
 resources/public/js/
 
+# Files deleted in the admin editor
+content/.trash/
+
 # Claude Code personal overrides
 .claude/settings.local.json

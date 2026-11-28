@@ -47,7 +47,7 @@
        (remove str/blank?)
        vec))
 
-(defn- parse-link
+(defn parse-link
   "`label | url` → {:label :url}, or nil if a part is missing or the URL isn't
   allowed."
   [raw]
@@ -58,7 +58,9 @@
 (defn- parse-links [raw]
   (vec (keep parse-link (str/split (or raw "") #","))))
 
-(defn- draft? [metadata]
+(defn draft?
+  "True if the frontmatter marks its entry as a draft."
+  [metadata]
   (contains? draft-values (str/lower-case (str/trim (get metadata "draft" "")))))
 
 (defn ->entry
@@ -90,7 +92,9 @@
            #(compare %2 %1)
            entries))
 
-(defn- markdown-files [^File dir]
+(defn markdown-files
+  "The `.md` files in `dir` in name order. A missing directory has none."
+  [^File dir]
   (->> (.listFiles dir)
        (filter (fn [^File file]
                  (and (.isFile file) (str/ends-with? (.getName file) ".md"))))

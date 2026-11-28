@@ -48,6 +48,6 @@
   "Where to go after logging in: `path` if it is a plain admin path, else the
   dashboard. Anything else could send the browser to another site."
   [path]
-  (if (and (string? path) (re-matches #"/admin(?:/[a-z0-9-]+)*/?" path))
+  (if (and (string? path) (re-matches #"/admin(?:/[a-z0-9_-]+)*/?" path))
     path
     "/admin"))

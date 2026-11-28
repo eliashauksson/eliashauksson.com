@@ -7,10 +7,10 @@
 
 (def ^:private latest-count 6)
 
-(def ^:private section-labels
+(def section-labels
   {:projects "Projects" :logbook "Logbook"})
 
-(defn- page
+(defn page
   "Renders a full admin document as a string."
   [title & content]
   (str "<!DOCTYPE html>\n"
@@ -53,9 +53,9 @@
    (when date
      [:time {:datetime (str date)} (str date)])])
 
-(defn- stat [label entries]
-  [:div.admin-stat
-   [:span label]
+(defn- stat [section entries]
+  [:a.admin-stat {:href (str "/admin/" (name section))}
+   [:span (section-labels section)]
    [:strong (count entries)]])
 
 (defn render-dashboard
@@ -71,9 +71,12 @@
           [:form {:method "post" :action "/admin/logout"}
            [:input {:type "hidden" :name "csrf_token" :value csrf}]
            [:button.admin-link-button {:type "submit"} "Sign out"]]]
+         [:div.admin-actions
+          [:a.btn {:href "/admin/projects/new"} "New project"]
+          [:a.btn {:href "/admin/logbook/new"} "New logbook entry"]]
          [:div.admin-stats
-          (stat (section-labels :projects) projects)
-          (stat (section-labels :logbook) logbook)]
+          (stat :projects projects)
+          (stat :logbook logbook)]
          [:section.admin-panel
           [:div.admin-panel__header
            [:h2 "Latest entries"]]

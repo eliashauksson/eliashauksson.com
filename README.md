@@ -24,7 +24,9 @@ The contact form sends over SMTP, configured with environment variables (`.env.e
 
 ## Admin
 
-Setting `ADMIN_PASSWORD` turns on `/admin`; without it those URLs are a 404. So far it has a login and a dashboard of the published entries. A login lasts 12 hours. Changing the password or `SECRET_KEY` signs everyone out. Production refuses to start with a password shorter than 24 characters (`openssl rand -hex 24` makes a good one).
+Setting `ADMIN_PASSWORD` turns on `/admin`; without it those URLs are a 404. It has a login, a dashboard and an editor for projects and logbook entries in both languages, with a preview button (it works without JavaScript). A login lasts 12 hours. Changing the password or `SECRET_KEY` signs everyone out. Production refuses to start with a password shorter than 24 characters (`openssl rand -hex 24` makes a good one).
+
+The editor writes straight to the files in `content/` (or `CONTENT_DIR`), so changes made on a server aren't in git until you copy them back. Saving rewrites the fields at the top of a file: fields the editor doesn't know are kept, comment lines are not. Deleting moves the file to `content/.trash/<section>/<lang>/` with a timestamp in front of its name; to restore it, move it back and remove the timestamp.
 
 ## Writing projects and logbook entries
 

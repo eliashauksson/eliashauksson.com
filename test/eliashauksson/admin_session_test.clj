@@ -42,7 +42,8 @@
     (is (false? (session/password-matches? "päss word" bad)) (pr-str bad))))
 
 (deftest only-plain-admin-paths-are-followed
-  (doseq [path ["/admin" "/admin/" "/admin/projects" "/admin/projects/new"]]
+  (doseq [path ["/admin" "/admin/" "/admin/projects" "/admin/projects/new"
+                "/admin/projects/en/my_file" "/admin/projects/en/x/delete"]]
     (is (= path (session/safe-next path))))
   (doseq [path [nil "" "/" "/home" "//x" "//evil.com/admin" "/admin//x" "/adminx"
                 "/admin@x" "/admin/\\x" "/admin/../home" "/admin?x" "https://x"
