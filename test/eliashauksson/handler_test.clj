@@ -2,6 +2,7 @@
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is]]
             [eliashauksson.handler :as handler]
+            [eliashauksson.views.about :as about]
             [ring.mock.request :as mock]))
 
 (def ^:private config
@@ -60,6 +61,40 @@
   (doseq [path ["/home" "/de/home" "/about" "/projects" "/projects/alpha"
                 "/logbook" "/logbook/linked"]]
     (is (= 404 (:status (app (mock/request :post path)))) path)))
+
+(deftest not-found-page-is-localized
+  (doseq [[method path heading home]
+          [[:get "/nope" "404 - Page not found" "/home"]
+           [:get "/projects/nope" "404 - Page not found" "/home"]
+           [:get "/logbook/nope" "404 - Page not found" "/home"]
+           [:post "/home" "404 - Page not found" "/home"]
+           [:get "/de/nope" "404 – Seite nicht gefunden" "/de/home"]
+           [:get "/de/projects/nope" "404 – Seite nicht gefunden" "/de/home"]
+           [:get "/de/logbook/nope" "404 – Seite nicht gefunden" "/de/home"]
+           [:post "/de/home" "404 – Seite nicht gefunden" "/de/home"]]]
+    (let [response (app (mock/request method path))
+          body (body-str response)]
+      (is (= 404 (:status response)) path)
+      (is (= "text/html; charset=utf-8" (get-in response [:headers "Content-Type"])) path)
+      (is (str/includes? body (str "<h1>" heading "</h1>")) path)
+      (is (str/includes? body (str "<p><a href=\"" home "\">")) path))))
+
+(deftest not-found-page-links-sections-with-content
+  (is (str/includes? (body-str (get-path "/nope")) "href=\"/projects\"")))
+
+(deftest failing-page-is-a-localized-500
+  (with-redefs [about/render (fn [_] (throw (ex-info "secret detail" {})))]
+    (doseq [[path heading] [["/about" "500 - Something went wrong"]
+                            ["/de/about" "500 – Etwas ist schiefgelaufen"]]]
+      (let [log (java.io.StringWriter.)
+            response (binding [*err* log]
+                       (app (mock/request :get path)))
+            body (body-str response)]
+        (is (= 500 (:status response)) path)
+        (is (str/includes? body (str "<h1>" heading "</h1>")) path)
+        (is (not (str/includes? body "secret detail")) path)
+        (is (contains? (:headers response) "Content-Security-Policy") path)
+        (is (str/includes? (str log) "secret detail") path)))))
 
 (deftest serves-static-assets
   (let [response (get-path "/static/css/style.css")]

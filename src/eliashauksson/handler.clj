@@ -6,6 +6,7 @@
             [eliashauksson.i18n :as i18n]
             [eliashauksson.middleware :as middleware]
             [eliashauksson.views.about :as about]
+            [eliashauksson.views.error :as error]
             [eliashauksson.views.home :as home]
             [eliashauksson.views.logbook :as logbook]
             [eliashauksson.views.projects :as projects]
@@ -16,9 +17,18 @@
   (-> (response/response body)
       (response/content-type "text/html; charset=utf-8")))
 
-(defn- not-found [_request]
-  (-> (html "<!DOCTYPE html>\n<title>Not found</title><h1>404 - Page not found</h1>")
-      (response/status 404)))
+(defn- error-response [context status]
+  (-> (html (error/render context status))
+      (response/status status)))
+
+(defn- request-context
+  "The view context for an error outside a language route, where the language
+  has to come from the URL."
+  [{:keys [content-dir]} translations {:keys [uri]}]
+  (let [lang (i18n/lang-of-path uri)]
+    {:lang lang
+     :text (get translations lang)
+     :nav-sections (entries/visible-sections content-dir lang)}))
 
 (defn- redirect-to [url]
   {:get (fn [_] (response/redirect url))})
@@ -39,10 +49,10 @@
   "Serves the entry named by the `:slug` path parameter, or a 404. `extras`
   returns whatever else the view needs for that entry."
   [{:keys [content-dir]} section render context extras]
-  (fn [{{:keys [slug]} :path-params :as request}]
+  (fn [{{:keys [slug]} :path-params}]
     (if-let [entry (entries/find-entry content-dir section (:lang context) slug)]
       (html (render (merge context {:entry entry} (extras entry))))
-      (not-found request))))
+      (error-response context 404))))
 
 (defn- related-project [{:keys [content-dir]} lang {slug :related-project}]
   (when slug
@@ -98,17 +108,22 @@
   and page text, so a broken file fails here rather than on a request."
   [{:keys [static-dir] :as config}]
   (check-content-dir config)
-  (-> (ring/ring-handler
-       (ring/router (routes config
-                            (i18n/load-translations)
-                            (content/load-localized "about.md")))
-       (ring/routes
-        ;; Assets are served at /static/, matching the URLs Nginx serves
-        ;; directly in production: first those shipped under resources/public,
-        ;; then the content images on disk. With :path set, both return nil on
-        ;; a miss, so the next handler gets its turn.
-        (ring/create-resource-handler {:path "/static" :root "public"})
-        (ring/create-file-handler {:path "/static" :root static-dir})
-        (ring/create-default-handler {:not-found not-found
-                                      :method-not-allowed not-found})))
-      (middleware/wrap-security-headers config)))
+  (let [translations (i18n/load-translations)
+        error-page (fn [request status]
+                     (error-response (request-context config translations request)
+                                     status))
+        not-found #(error-page % 404)]
+    (-> (ring/ring-handler
+         (ring/router (routes config translations (content/load-localized "about.md")))
+         (ring/routes
+          ;; Assets are served at /static/, matching the URLs Nginx serves
+          ;; directly in production: first those shipped under resources/public,
+          ;; then the content images on disk. With :path set, both return nil on
+          ;; a miss, so the next handler gets its turn.
+          (ring/create-resource-handler {:path "/static" :root "public"})
+          (ring/create-file-handler {:path "/static" :root static-dir})
+          (ring/create-default-handler {:not-found not-found
+                                        :method-not-allowed not-found})))
+        (middleware/wrap-exceptions (fn [request _error] (error-page request 500)))
+        ;; Outermost, so error responses get the headers too.
+        (middleware/wrap-security-headers config))))

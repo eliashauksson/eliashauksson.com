@@ -31,3 +31,8 @@
 (deftest t-throws-on-missing-key
   (is (thrown-with-msg? clojure.lang.ExceptionInfo #":nope"
                         (i18n/t {:nav_home "Home"} :nope))))
+
+(deftest lang-of-path-reads-the-prefix
+  (doseq [[uri lang] {"/" :en "/home" :en "/deutsch" :en "/en/home" :en
+                      "/de" :de "/de/" :de "/de/projects/x" :de}]
+    (is (= lang (i18n/lang-of-path uri)) uri)))

@@ -46,6 +46,45 @@
     (is (= "SAMEORIGIN" (get headers "X-Frame-Options")))
     (is (= "text/plain" (get headers "Content-Type")))))
 
+(defn- call-logged
+  "Calls `handler`, returning its response and what it wrote to stderr."
+  [handler]
+  (let [log (java.io.StringWriter.)
+        response (binding [*err* log]
+                   (handler {:request-method :get :uri "/broken"}))]
+    [response (str log)]))
+
+(defn- fail [_request]
+  (throw (ex-info "boom" {})))
+
+(deftest exceptions-are-logged-and-answered-by-on-error
+  (let [on-error (fn [request error]
+                   {:status 500 :body [(:uri request) (ex-message error)]})
+        [response log] (call-logged (middleware/wrap-exceptions fail on-error))]
+    (is (= {:status 500 :body ["/broken" "boom"]} response))
+    (is (str/includes? log "Request failed: GET /broken"))
+    (is (str/includes? log "boom"))))
+
+(deftest errors-are-caught-too
+  (let [handler (middleware/wrap-exceptions
+                 (fn [_] (throw (AssertionError. "nope")))
+                 (constantly {:status 500}))]
+    (is (= {:status 500} (first (call-logged handler))))))
+
+(deftest failing-error-page-falls-back-to-plain-text
+  (let [handler (middleware/wrap-exceptions
+                 fail
+                 (fn [_ _] (throw (ex-info "broken error page" {}))))
+        [response log] (call-logged handler)]
+    (is (= 500 (:status response)))
+    (is (= "500 Internal Server Error" (:body response)))
+    (is (str/includes? log "boom"))
+    (is (str/includes? log "broken error page"))))
+
+(deftest successful-responses-pass-through
+  (let [handler (middleware/wrap-exceptions (respond-with {}) fail)]
+    (is (= [{:status 200 :headers {} :body ""} ""] (call-logged handler)))))
+
 (deftest passes-through-nil-responses
   (let [handler (middleware/wrap-security-headers (constantly nil) {})]
     (is (nil? (handler {})))))

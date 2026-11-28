@@ -12,7 +12,7 @@ Work happens on branch `clojure-rewrite`. Production (eliashauksson.com) still r
 | 2 | i18n: EN/DE routes (`/de/...`), `resources/translations/*.json`, language switch | ✅ done |
 | 3 | About page + Markdown renderer as shared `.cljc` (tested on clj and cljs) | ✅ done |
 | 4 | Projects + logbook from `content/` (frontmatter, drafts, sort, language fallback) | ✅ done |
-| 5 | Error pages (404/500) | todo |
+| 5 | Error pages (404/500), localized, with exception logging | ✅ done |
 | 6 | Contact form (validation, honeypot, timing, entropy, disposable domains, rate limit, SMTP) | todo |
 | 7 | Admin (auth, CSRF, editor with cljs live preview, media manager) | todo |
 | 8 | Deploy: uberjar + systemd + Nginx, rewrite `deploy/`, switch production, merge to `master` | todo |
@@ -48,16 +48,17 @@ Makefile            all workflow commands
 src/eliashauksson/
   main.clj          -main, start-server
   config.clj        env vars → config map (`from-env` is pure)
-  handler.clj       Reitit routes, static resources, 404 fallback
+  handler.clj       Reitit routes, static resources, 404 and 500 responses
   i18n.clj          languages, localized paths, translation loading and lookup
   content.clj       Markdown page text per language (English fallback)
   entries.clj       projects + logbook entries: read, filter drafts, sort, fall back
   frontmatter.clj   splits a content file into metadata and Markdown body
   markdown.cljc     Markdown → Hiccup data, shared by server and browser
-  middleware.clj    security headers (CSP, nosniff, X-Frame-Options, HSTS in prod)
+  middleware.clj    security headers (CSP, nosniff, X-Frame-Options, HSTS in prod), exception catching
   views/layout.clj  page shell: head, navbar (`nav-items`), footer
   views/home.clj    home hero
   views/about.clj   about page: intro headline + profile text
+  views/error.clj   404 and 500 page
   views/entries.clj list and detail page parts shared by the next two
   views/projects.clj  project list + detail
   views/logbook.clj   logbook list + detail (links the related project)
@@ -93,7 +94,8 @@ make ci          # fmt-check lint test build — must pass before every commit
 ## How the app is wired
 
 - `handler/app` takes the config map and returns the full Ring handler; tests call it directly with ring-mock — no server needed.
-- Routes: `/` → 302 `/home`, `/de` and `/de/` → 302 `/de/home`, `/home`, `/about`, `/projects`, `/projects/:slug`, `/logbook`, `/logbook/:slug` and their `/de/...` versions, `/health` (plain `ok`), `/static/*` from `resources/public` and then from `STATIC_DIR` on disk, everything else 404 (including wrong methods).
+- Routes: `/` → 302 `/home`, `/de` and `/de/` → 302 `/de/home`, `/home`, `/about`, `/projects`, `/projects/:slug`, `/logbook`, `/logbook/:slug` and their `/de/...` versions, `/health` (plain `ok`), `/static/*` from `resources/public` and then from `STATIC_DIR` on disk, everything else the 404 page (including wrong methods).
+- Error pages (`views/error.clj`) use the normal layout and `error_<status>_*` strings. Outside a language route the language comes from the URL prefix (`i18n/lang-of-path`). `middleware/wrap-exceptions` logs anything thrown to stderr, answers with the 500 page (no details in the body) and falls back to plain text if that page fails too. It sits inside the security headers wrapper.
 - Every route is added once per language (`i18n/path`: English unprefixed, German under `/de`); fixed pages are listed in `handler/pages`. Views receive `{:lang :text :about-md :nav-sections}`, plus `:entries` (lists) or `:entry` (details, logbook also `:related-project`). The handler does the file reading; views stay pure. look strings up with `i18n/t`, which throws on a missing key.
 - `handler/app` loads translations and page text (`resources/content/`) once, and fails if the languages' key sets differ, English page text is missing or the content directory doesn't exist. The REPL dev server rebuilds the handler per request, so page text edits show on reload; the jar needs a rebuild.
 - Projects and logbook entries are read from `CONTENT_DIR` on every request, so edits show without a restart. Rules (see `entries.clj`): drafts are hidden everywhere; lists are newest first, undated last; a list falls back to English only when the language has no entries in that section, a detail page falls back per slug; requested slugs are normalised (`/projects/Dynamo-Buffer` works); an invalid date or unreadable file logs a warning to stderr instead of failing. Bodies are rendered only on detail pages; only projects show `cover_image` and `links` (header buttons); both are checked with `markdown/safe-url?`.

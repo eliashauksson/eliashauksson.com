@@ -1,6 +1,7 @@
 (ns eliashauksson.middleware
   "Ring middleware shared by every route."
-  (:require [clojure.string :as str]))
+  (:require [clojure.stacktrace :as stacktrace]
+            [clojure.string :as str]))
 
 (def csp-directives
   "Content-Security-Policy as data, so variants can override single directives
@@ -49,3 +50,30 @@
     (fn [request]
       (when-let [response (handler request)]
         (update response :headers #(merge headers %))))))
+
+(defn- log-failure [{:keys [request-method uri]} error]
+  (binding [*out* *err*]
+    (println "Request failed:" (str/upper-case (name request-method)) uri)
+    (stacktrace/print-cause-trace error)
+    (flush)))
+
+(def ^:private last-resort-response
+  {:status 500
+   :headers {"Content-Type" "text/plain; charset=utf-8"}
+   :body "500 Internal Server Error"})
+
+(defn wrap-exceptions
+  "Logs anything `handler` throws and answers with `(on-error request error)`.
+  If that throws too, answers in plain text, so Jetty's error page never shows."
+  [handler on-error]
+  (fn [request]
+    (try
+      (handler request)
+      ;; Throwable, because a failed `assert` is an Error, not an Exception.
+      (catch Throwable error
+        (log-failure request error)
+        (try
+          (on-error request error)
+          (catch Throwable second-error
+            (log-failure request second-error)
+            last-resort-response))))))

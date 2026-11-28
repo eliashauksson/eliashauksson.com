@@ -5,7 +5,8 @@
   (`/de/home`). Strings come from `resources/translations/<lang>.json`."
   (:require [clojure.data.json :as json]
             [clojure.java.io :as io]
-            [clojure.set :as set]))
+            [clojure.set :as set]
+            [clojure.string :as str]))
 
 (def languages
   "Supported languages, in the order the language switcher shows them."
@@ -19,6 +20,16 @@
   (if (= default-lang lang)
     page-path
     (str "/" (name lang) page-path)))
+
+(defn lang-of-path
+  "The language a URL belongs to, for requests that matched no route."
+  [uri]
+  (or (some (fn [lang]
+              (let [prefix (path lang "")]
+                (when (or (= uri prefix) (str/starts-with? uri (str prefix "/")))
+                  lang)))
+            (remove #{default-lang} languages))
+      default-lang))
 
 (defn check-key-parity
   "Returns `translations` (a map of lang → string map) if every language defines
