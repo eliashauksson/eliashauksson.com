@@ -94,6 +94,37 @@
       (is (shows? response "value=\"Ada\""))
       (is (empty? @(:sent s))))))
 
+(deftest a-quick-correction-is-not-too-fast
+  (let [s (site)
+        rejected (submit s {"email" "ada@example"})
+        corrected (run s (post-request (assoc fields "form_token" (token-in rejected))))]
+    (is (shows? corrected sent-text))
+    (is (= "" (:log corrected)))))
+
+(deftest a-quick-retry-after-a-failed-send-is-not-too-fast
+  (let [s (site false)
+        failed (submit s)
+        retry (run s (post-request (assoc fields "form_token" (token-in failed))))]
+    (is (= 2 (count @(:sent s))))
+    (is (= "" (:log retry)))))
+
+(deftest resubmitting-at-once-does-not-skip-the-waiting-time
+  (let [s (site)
+        token (token-in ((:app s) (mock/request :get "/contact")))
+        first-try (run s (post-request (assoc fields "form_token" token)))
+        second-try (run s (post-request (assoc fields "form_token" (token-in first-try))))]
+    (is (str/includes? (:log second-try) "reason=too_fast"))
+    (is (empty? @(:sent s)))))
+
+(deftest an-expired-form-can-be-sent-again
+  (let [s (site)
+        token (fresh-token s)
+        _ (swap! (:now s) + (* 24 60 60 1000))
+        expired (run s (post-request (assoc fields "form_token" token)))
+        _ (swap! (:now s) + 5000)
+        retry (run s (post-request (assoc fields "form_token" (token-in expired))))]
+    (is (shows? retry sent-text))))
+
 (deftest blocks-and-logs-spam
   (doseq [[changes reason] [[{"company" "ACME"} "honeypot"]
                             [{"contact_confirm" "1"} "honeypot"]

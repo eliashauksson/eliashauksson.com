@@ -51,13 +51,20 @@
     (flush)))
 
 (defn- page
-  "The contact page with a fresh token. `outcome` has the `:status` or `:error`
-  string key to show and the `:form` values to fill in."
-  [{:keys [secret clock]} context status-code outcome]
-  (-> (response/response
-       (view/render context (assoc outcome :token (form-token/issue secret (clock)))))
-      (response/content-type "text/html; charset=utf-8")
-      (response/status status-code)))
+  "The contact page with a new token. `outcome` has the `:status` or `:error`
+  string key to show and the `:form` values to fill in. A form shown again
+  passes the `:issued-at` of the submitted token: the time spent filling it in
+  counts from when it was first loaded, so that quickly correcting a typo isn't
+  taken for a bot. An expired time is replaced, or the form could never be sent."
+  [{:keys [secret clock]} context status-code {:keys [issued-at] :as outcome}]
+  (let [now (clock)
+        since (if (and issued-at (not (contact/expired? issued-at now)))
+                issued-at
+                now)]
+    (-> (response/response
+         (view/render context (assoc outcome :token (form-token/issue secret since))))
+        (response/content-type "text/html; charset=utf-8")
+        (response/status status-code))))
 
 (defn show [services context]
   (fn [_request]
@@ -69,11 +76,12 @@
   [{:keys [clock send-mail global-limiter used-tokens] :as services}
    context req token issued-at form]
   (let [now (clock)
-        fail (fn [status-code]
-               (page services context status-code {:error :contact_send_error :form form}))]
+        fail (fn [status-code since]
+               (page services context status-code
+                     {:error :contact_send_error :form form :issued-at since}))]
     (if-not (form-token/claim! used-tokens token (+ issued-at contact/max-token-age-ms 1) now)
       (do (log-spam req :bad_token (:email form))
-          (fail 200))
+          (fail 200 nil))
       (let [{:keys [allowed? report]} (global-limiter :global now)]
         (cond
           (not allowed?)
@@ -81,20 +89,23 @@
           (do (form-token/release! used-tokens token)
               (when report
                 (log-spam req :global_cap (:email form)))
-              (fail 429))
+              (fail 429 issued-at))
 
           (send-mail form)
           (page services context 200 {:status :contact_status :form contact/empty-form})
 
-          :else (fail 200))))))
+          :else (fail 200 issued-at))))))
 
 (defn- handle-submission
   [{:keys [secret clock client-limiter cross-site-log] :as services}
    context {params :form-params :as req}]
   (let [form (contact/form-params params)
         email (:email form)
+        token (get params "form_token")
+        issued-at (form-token/issued-at secret token)
         rejected (fn [status-code error]
-                   (page services context status-code {:error error :form form}))]
+                   (page services context status-code
+                         {:error error :form form :issued-at issued-at}))]
     ;; Before the client limit, so that another site can't use up the quota of
     ;; the visitors whose browsers it abuses.
     (if (request/cross-site? req)
@@ -107,9 +118,7 @@
           (do (when report
                 (log-spam req report email))
               (rejected 429 :contact_send_error))
-          (let [token (get params "form_token")
-                issued-at (form-token/issued-at secret token)
-                {:keys [error spam-reason] valid-form :send}
+          (let [{:keys [error spam-reason] valid-form :send}
                 (contact/check params issued-at (clock))]
             (when spam-reason
               (log-spam req spam-reason email))

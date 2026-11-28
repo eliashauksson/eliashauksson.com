@@ -32,6 +32,11 @@
      (and (str/includes? (subs email (inc at)) ".")
           (mail/single-address? email)))))
 
+(defn expired?
+  "True if a form handed out at `issued-at` is too old to submit."
+  [issued-at now]
+  (> (- now issued-at) max-token-age-ms))
+
 (defn- blocked [reason]
   {:error :contact_send_error :spam-reason reason})
 
@@ -40,14 +45,13 @@
   or `{:error string-key}` with a `:spam-reason` if it should be logged.
   `issued-at` is when the form was handed out, nil without a valid token."
   [params issued-at now]
-  (let [{:keys [name email message] :as form} (form-params params)
-        age (some->> issued-at (- now))]
+  (let [{:keys [name email message] :as form} (form-params params)]
     (cond
       (spam/trap-triggered? params) (blocked :honeypot)
       (some str/blank? [name email message]) {:error :contact_required}
       (not (valid-email? email)) {:error :contact_invalid_email}
-      (or (nil? age) (> age max-token-age-ms)) (blocked :bad_token)
-      (< age min-fill-ms) (blocked :too_fast)
+      (or (nil? issued-at) (expired? issued-at now)) (blocked :bad_token)
+      (< (- now issued-at) min-fill-ms) (blocked :too_fast)
       :else (if-let [reason (spam/structural-reason form)]
               (blocked reason)
               {:send form}))))
