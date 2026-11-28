@@ -98,6 +98,7 @@ src/eliashauksson/
   client/preview.cljs  admin editor's live preview (Hiccup → DOM)
   client/editor_mode.cljs  admin editor's Preview toggle (write or split mode)
   client/slug_hint.cljs    admin editor's address hint under the title
+  client/unsaved.cljs      admin editor: unsaved-changes warning, Ctrl/Cmd+S, browser backup
   client/media_picker.cljs  admin editor's image picker: filter, insert, copy
 test/eliashauksson/ mirrors src/; *_test.clj, *_test.cljs and *_test.cljc (runs on both); temp_dir.clj is a helper for tests that write files, test_images.clj has sample image bytes
 test/fixtures/      content and static dirs for tests (tests don't depend on content/)
@@ -147,6 +148,7 @@ make ci          # fmt-check lint test build — must pass before every commit
 - Add a page: view ns in `views/`, entry in `handler/pages`, entry in `layout/nav-items`, strings in both translation files, tests in `test/`.
 - The editor is the only admin page with a script (`views.admin/editor-page`): `/static/js/admin/admin.js`, a separate shadow-cljs build (`:admin`) with its own runtime. It is deliberately not a module of `:app`, which left much of the Markdown renderer's cljs.core code in the public script. Only `client/admin` may require editor-only code: anything `client/main` requires lands in the public bundle. `client/preview` renders the textarea with the shared `markdown/render` and builds the result with DOM calls (`createElement`, text nodes), never `innerHTML`. It renders once before it unhides the panel and hides the Preview button, so without a working bundle the server-side Preview button remains. Only then `client/editor_mode` shows the Preview toggle: it sets `editor-mode--write` (preview hidden) or `editor-mode--split` (preview beside the text from 1100px, below it on narrower screens; details folded), remembers the choice in `localStorage`, and reopens the details when a field in them is invalid. Preview links open in a new tab, to keep unsaved text.
 - The Node tests use a fake DOM and an unoptimised build, so after changing DOM interop also check the release build in a browser.
+- `client/unsaved` compares the form with the fields' default values (what the server sent); the server marks a form it sent back unsaved (a preview or a rejected save) with `data-unsaved`. It keeps a copy in `localStorage` under `admin-backup:<path>`, written at once on submit, and offers it when a page shows something else; while the offer is open nothing overwrites it. A save removes its backup only through the pending key written on submit, only if the contents match, and then drops `?done=saved` from the address so a later visit can't remove a newer one. Backups stay in that browser after signing out.
 - Browser behaviour hangs off `client/main.cljs` `init`. Keep logic in pure functions (like `nav/toggled-expanded`) so it is testable on Node; DOM wiring stays thin.
 
 ## Environment variables

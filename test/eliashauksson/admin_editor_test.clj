@@ -138,7 +138,7 @@
     (is (str/includes? page "value=\"Alpha Project\"")))
   (is (str/includes? (:body (get-page "/admin/projects/de/alpha"))
                      "href=\"/de/projects/alpha\">View live"))
-  (is (not (str/includes? (:body (get-page "/admin/projects/en/alpha")) "role=\"status\"")))
+  (is (not (str/includes? (:body (get-page "/admin/projects/en/alpha")) "Content saved.")))
   (is (not (str/includes? (:body (get-page "/admin/projects/en/secret")) "View live"))))
 
 (deftest a-new-entry-starts-with-today
@@ -190,6 +190,13 @@
   (post "/admin/logbook/en/2026-01-01-old"
         {"title" "Renamed" "date" "2026-01-01" "body" "Text" "action" "publish"})
   (is (not (str/includes? (content "logbook/en/2026-01-01-old.md") "slug:"))))
+
+(deftest text-that-comes-back-unsaved-is-marked
+  (doseq [path ["/admin/projects/new" "/admin/projects/en/alpha"]]
+    (is (not (str/includes? (:body (get-page path)) "data-unsaved")) path)
+    (doseq [changes [{"action" "preview"} {"title" ""}]]
+      (is (str/includes? (:body (post path (merge entry changes))) "data-unsaved")
+          (pr-str path changes)))))
 
 (deftest invalid-input-writes-nothing
   (let [before (files)]

@@ -93,6 +93,7 @@
                 :lang (or lang i18n/default-lang)
                 :new? true
                 :draft? true
+                :unsaved? true
                 :form form}]
       (if (preview? request)
         (show-preview admin request csrf page)
@@ -147,7 +148,9 @@
     (let [form (assoc (submitted-form section params (:draft current))
                       ;; Fields without an input come from the file itself.
                       :extra (:extra current))
-          page (assoc (file-page section lang stem current) :form form)]
+          page (assoc (file-page section lang stem current)
+                      :form form
+                      :unsaved? true)]
       (if (preview? request)
         (show-preview admin request csrf page)
         (let [errors (admin-entry/validate section form)]

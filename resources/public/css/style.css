@@ -1103,6 +1103,26 @@ a.btn { display: inline-block; text-decoration: none; }
 .admin-status--draft { color: #92400e; background: #fef3c7; }
 .admin-status--published { color: #065f46; background: #d1fae5; }
 
+.admin-backup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  background: #fffbeb;
+}
+
+.admin-backup p { margin: 0; }
+
+.admin-backup[hidden],
+[data-save-state][hidden] {
+  display: none;
+}
+
 /* One column: title and text, details, images, preview. */
 .admin-editor-layout {
   display: grid;

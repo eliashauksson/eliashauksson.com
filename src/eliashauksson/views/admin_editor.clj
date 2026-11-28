@@ -123,6 +123,9 @@
     [:a.content-back {:href (section-path section)} (admin/section-labels section)]
     [:h1 (if new? "New " "Edit ") (single-names section)]
     (status new? draft?)
+    ;; The script shows this.
+    [:span.admin-muted {:data-save-state true :role "status" :hidden true}
+     "Unsaved changes"]
     (when file
       [:code file])]
    [:div.admin-editor-bar__actions
@@ -153,9 +156,10 @@
 (defn- editor-form
   "The title and text, then everything else about the entry. The stylesheet
   lays the two out as columns; the form itself takes no space."
-  [{:keys [section lang new? form csrf action] :as options}]
+  [{:keys [section lang new? form csrf action unsaved?] :as options}]
   (let [projects? (= :projects section)]
-    [:form.admin-editor {:id form-id :method "post" :action action}
+    [:form.admin-editor {:id form-id :method "post" :action action
+                         :data-unsaved unsaved?}
      (csrf-field csrf)
      [:div.admin-form.admin-editor-main
       [:div.admin-field.admin-editor-title
@@ -235,11 +239,21 @@
       [:p.admin-empty {:data-media-no-match true :hidden true} "No matching images."])
      [:p.admin-empty "No images yet."])])
 
+(def ^:private backup-banner
+  "Offers text the browser kept. Only the script fills and shows it."
+  [:div.admin-backup {:data-backup true :hidden true :role "alert"}
+   [:p "This browser kept unsaved text from " [:span {:data-backup-time true}]
+    ". New changes aren't backed up until you choose."]
+   [:div.admin-actions.admin-actions--compact
+    [:button.admin-secondary-button {:type "button" :data-backup-restore true} "Restore"]
+    [:button.admin-link-button {:type "button" :data-backup-discard true} "Discard"]]])
+
 (defn render-editor
   "The form for one entry. `:new?` asks for the language; otherwise `:file` is
   shown. `:preview` is the body as Hiccup, `:images` what the picker offers.
   `:message` reports what was just done; `:live-slug` is that of an entry that
-  is public, and `:draft?` how the entry is stored."
+  is public, and `:draft?` how the entry is stored. `:unsaved?` marks a form
+  that holds text which isn't saved."
   [{:keys [section new? errors preview images message] :as options}]
   (admin/editor-page
    (str (if new? "New " "Edit ") (single-names section))
@@ -250,6 +264,7 @@
       [:div.admin-flashes {:role "alert"}
        (for [error errors]
          [:p.admin-flash.admin-flash--error error])])
+    backup-banner
     [:div.admin-editor-layout
      (editor-form options)
      (media-picker images)
