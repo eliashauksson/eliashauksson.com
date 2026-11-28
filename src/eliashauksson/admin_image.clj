@@ -2,7 +2,8 @@
   "The media manager's rules for image names, folders and contents. Everything
   here is pure."
   (:require [clojure.string :as str]
-            [eliashauksson.entries :as entries])
+            [eliashauksson.entries :as entries]
+            [eliashauksson.slug :as slug])
   (:import (java.text Normalizer Normalizer$Form)
            (java.util Arrays Locale)))
 
@@ -70,6 +71,14 @@
         room (max 0 (- max-upload-name-chars (count ext)))]
     (str (subs stem 0 (min room (count stem))) ext)))
 
+(defn paste-folder
+  "The folder for an image put into an entry's text: named after its slug, else
+  its title."
+  [slug title]
+  (or (not-empty (slug/slugify (or slug "")))
+      (not-empty (slug/slugify (or title "")))
+      "uploads"))
+
 (defn numbered-name
   "`a.png`, 2 → `a-2.png`."
   [file-name n]
@@ -123,6 +132,15 @@
     (when-let [section (parse-section section)]
       (when (and (valid-folder? folder) (valid-name? file-name))
         {:section section :folder folder :name file-name}))))
+
+(defn paste-name
+  "The name for a pasted or dropped image. Browsers call every pasted picture
+  `image.<ext>`, which says nothing, so `date` goes there instead."
+  [file-name date]
+  (let [[stem ext] (split-extension file-name)]
+    (if (= "image" stem)
+      (str date "-pasted" ext)
+      file-name)))
 
 (def messages
   {:section "Choose a valid media section."

@@ -152,14 +152,16 @@
       (.addEventListener form "change" changed!)
       (.addEventListener form "submit"
                          (fn [event]
-                           (reset! submitting? true)
-                           ;; At once: this is the save that may fail.
-                           (back-up!)
-                           (when (and (not @offering?)
-                                      (contains? #{"draft" "publish"}
-                                                 (some-> (.-submitter event) .-value)))
-                             (write-json! pending-key {"key" backup-key
-                                                       "values" (current-values form)}))))
+                           ;; Another listener, registered earlier, can hold it back.
+                           (when-not (.-defaultPrevented event)
+                             (reset! submitting? true)
+                             ;; At once: this is the save that may fail.
+                             (back-up!)
+                             (when (and (not @offering?)
+                                        (contains? #{"draft" "publish"}
+                                                   (some-> (.-submitter event) .-value)))
+                               (write-json! pending-key {"key" backup-key
+                                                         "values" (current-values form)})))))
       (.addEventListener js/window "beforeunload"
                          (fn [event]
                            (when (and (not @submitting?) (unsaved?))

@@ -1,6 +1,7 @@
 (ns eliashauksson.admin-media-test
   "Media requests through the whole app, on throwaway directories."
-  (:require [clojure.java.io :as io]
+  (:require [clojure.data.json :as json]
+            [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer [deftest is use-fixtures]]
             [eliashauksson.admin-image :as image]
@@ -278,3 +279,52 @@
   (is (str/includes? (:body (get-page "/admin/projects/new"))
                      "![alt text](/static/img/projects/x/a.png)"))
   (is (str/includes? (:body (get-page "/admin")) "href=\"/admin/media\"")))
+
+(defn- paste
+  ([file-name content] (paste {} file-name content))
+  ([overrides file-name content]
+   (send-request (-> (upload-request (conj (vec (merge {"csrf_token" *csrf*
+                                                        "section" "logbook"
+                                                        "slug" ""
+                                                        "title" "Über Berge"}
+                                                       overrides))
+                                           ["file" file-name content]))
+                     (assoc :uri "/admin/media/paste")))))
+
+(defn- answer [response]
+  (json/read-str (:body response)))
+
+(deftest a-pasted-image-lands-in-the-entrys-folder
+  (let [response (paste "image.png" images/png)
+        path "/static/img/logbook/uber-berge/2026-03-04-pasted.png"]
+    (is (= 200 (:status response)))
+    (is (= "application/json; charset=utf-8" (get-in response [:headers "Content-Type"])))
+    (is (= {"path" path "snippet" (str "![alt text](" path ")")} (answer response)))
+    (is (= #{"img/logbook/uber-berge/2026-03-04-pasted.png"} (images-on-disk))))
+  (is (str/ends-with? (get (answer (paste "image.png" images/png)) "path")
+                      "2026-03-04-pasted-2.png"))
+  (paste {"slug" "my-trip"} "Summit View.png" images/png)
+  (is (contains? (images-on-disk) "img/logbook/my-trip/summit-view.png"))
+  (paste {"title" ""} "a.png" images/png)
+  (is (contains? (images-on-disk) "img/logbook/uploads/a.png")))
+
+(deftest a-pasted-folder-cannot-leave-the-image-directory
+  (paste {"slug" "../../../etc"} "a.png" images/png)
+  (is (= #{"img/logbook/etc/a.png"} (images-on-disk))))
+
+(deftest a-bad-paste-is-refused-with-a-reason
+  (doseq [[overrides file-name content reason]
+          [[{} "a.svg" images/text "Use a safe image filename"]
+           [{} "a.png" images/text "doesn't match"]
+           [{"section" "other"} "a.png" images/png "valid media section"]]]
+    (let [response (paste overrides file-name content)]
+      (is (= 400 (:status response)) reason)
+      (is (str/includes? (get (answer response) "error") reason))))
+  (is (= #{} (images-on-disk))))
+
+(deftest pasting-needs-session-and-token
+  (doseq [token [nil "wrong"]]
+    (is (= 403 (:status (paste {"csrf_token" (str token)} "a.png" images/png)))))
+  (binding [*session* nil]
+    (is (= 403 (:status (paste "a.png" images/png)))))
+  (is (= #{} (images-on-disk))))

@@ -23,7 +23,7 @@ Work happens on branch `clojure-rewrite`. Production (eliashauksson.com) still r
 
 Not yet ported but still in the repo: `deploy/` (still the Python deploy scripts).
 
-For step 8: images in `static/img/` are outside the jar, so Nginx must serve `/static/img/` from `STATIC_DIR/img/` and pass the rest of `/static/` to the app's assets. `content/` and `static/` must be deployed next to the jar (or pointed at with `CONTENT_DIR`/`STATIC_DIR`). The admin needs write access to `content/` and `static/img/`, and a deploy must not overwrite or delete entries or images changed on the server. On `/static/img/` Nginx must send `X-Content-Type-Options: nosniff` itself, since uploads there don't pass through the app; on `/admin/media/upload` its `client_max_body_size` must be at least 6 MB.
+For step 8: images in `static/img/` are outside the jar, so Nginx must serve `/static/img/` from `STATIC_DIR/img/` and pass the rest of `/static/` to the app's assets. `content/` and `static/` must be deployed next to the jar (or pointed at with `CONTENT_DIR`/`STATIC_DIR`). The admin needs write access to `content/` and `static/img/`, and a deploy must not overwrite or delete entries or images changed on the server. On `/static/img/` Nginx must send `X-Content-Type-Options: nosniff` itself, since uploads there don't pass through the app; on `/admin/media/upload` its `client_max_body_size` must be at least 6 MB, and the same for `/admin/media/paste`.
 
 Also for step 8, the contact form relies on Nginx: it must send `Host $host` (cross-site check) and `X-Forwarded-For $proxy_add_x_forwarded_for` (without it every visitor shares one rate limit), should buffer request bodies (slow uploads), and should set `client_max_body_size`; a site-wide `limit_req` replaces Flask's global default limit. The systemd unit needs `APP_ENV=production`, `SECRET_KEY`, the `MAIL_*` variables and, to turn the admin on, `ADMIN_PASSWORD` (24+ characters, or the app won't start). The admin login relies on the same `Host` and `X-Forwarded-For` headers; Nginx may add a `limit_req` on `/admin/login`.
 
@@ -100,6 +100,7 @@ src/eliashauksson/
   client/slug_hint.cljs    admin editor's address hint under the title
   client/unsaved.cljs      admin editor: unsaved-changes warning, Ctrl/Cmd+S, browser backup
   client/text_edit.cljs    admin editor: shortcuts, link on paste, list continuation, word count
+  client/image_drop.cljs   admin editor: upload pasted or dropped images
   client/media_picker.cljs  admin editor's image picker: filter, insert, copy
 test/eliashauksson/ mirrors src/; *_test.clj, *_test.cljs and *_test.cljc (runs on both); temp_dir.clj is a helper for tests that write files, test_images.clj has sample image bytes
 test/fixtures/      content and static dirs for tests (tests don't depend on content/)
@@ -151,6 +152,7 @@ make ci          # fmt-check lint test build — must pass before every commit
 - The Node tests use a fake DOM and an unoptimised build, so after changing DOM interop also check the release build in a browser.
 - `client/unsaved` compares the form with the fields' default values (what the server sent); the server marks a form it sent back unsaved (a preview or a rejected save) with `data-unsaved`. It keeps a copy in `localStorage` under `admin-backup:<path>`, written at once on submit, and offers it when a page shows something else; while the offer is open nothing overwrites it. A save removes its backup only through the pending key written on submit, only if the contents match, and then drops `?done=saved` from the address so a later visit can't remove a newer one. Backups stay in that browser after signing out.
 - `client/text_edit` edits are pure `(value, start, end)` functions; `apply!` writes the smallest change with `execCommand("insertText")` so undo keeps working (the media picker's Insert uses it too). There is no Tab indent or numbered-list continuation, because `markdown/render` has neither nested nor ordered lists. The textarea grows by CSS `field-sizing`, with a script fallback.
+- POST `/admin/media/paste` is the editor's upload for pasted or dropped images, through `upload-endpoint` and the same checks as the media page. It answers JSON (`{path, snippet}`, or 400 `{error}`); refusals before the handler (403, 413) are plain text, which `client/image_drop` explains itself. The server chooses the folder (`admin-image/paste-folder`: slug, else title, else `uploads`) and renames `image.<ext>` to `<date>-pasted.<ext>`. The script blocks saving while an upload runs. The new image appears in the picker after a reload.
 - Browser behaviour hangs off `client/main.cljs` `init`. Keep logic in pure functions (like `nav/toggled-expanded`) so it is testable on Node; DOM wiring stays thin.
 
 ## Environment variables

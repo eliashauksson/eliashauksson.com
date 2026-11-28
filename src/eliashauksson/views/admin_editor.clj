@@ -160,7 +160,7 @@
   [{:keys [section lang new? form csrf action unsaved?] :as options}]
   (let [projects? (= :projects section)]
     [:form.admin-editor {:id form-id :method "post" :action action
-                         :data-unsaved unsaved?}
+                         :data-unsaved unsaved? :data-section (name section)}
      (csrf-field csrf)
      [:div.admin-form.admin-editor-main
       [:div.admin-field.admin-editor-title
@@ -177,7 +177,12 @@
                    :aria-describedby "body-help"}
         "\n" (:body form)]
        [:p#body-help.admin-help
-        "Markdown: # to ### headings, **bold**, *italic*, [text](url), lists with -."]]]
+        "Markdown: # to ### headings, **bold**, *italic*, [text](url), lists with -."
+        ;; The script shows what only it can do.
+        [:span {:data-upload-help true :hidden true}
+         " Paste or drop an image to upload it."]]
+       [:p.admin-flash.admin-flash--error
+        {:data-upload-message true :role "alert" :hidden true}]]]
      [:details.admin-panel.admin-editor-details {:open true :data-details true}
       [:summary "Details"]
       [:div.admin-form

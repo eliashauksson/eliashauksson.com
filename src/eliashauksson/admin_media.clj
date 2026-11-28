@@ -2,14 +2,16 @@
   "The media manager's requests: listing, uploading, renaming and trashing
   images. The rules are in `eliashauksson.admin-image`, the files in
   `eliashauksson.admin-media-files`."
-  (:require [clojure.string :as str]
+  (:require [clojure.data.json :as json]
+            [clojure.string :as str]
             [eliashauksson.admin-handler :as admin]
             [eliashauksson.admin-image :as image]
             [eliashauksson.admin-media-files :as files]
             [eliashauksson.media-search :as media-search]
             [eliashauksson.views.admin-media :as view]
             [ring.util.codec :as codec]
-            [ring.util.response :as response]))
+            [ring.util.response :as response])
+  (:import (java.time Instant LocalDate ZoneOffset)))
 
 (def max-upload-body-bytes
   "The largest image plus room for the form's other parts."
@@ -84,6 +86,30 @@
               (done "uploaded" section folder saved))
           (failed (image/messages :taken)))))))
 
+(defn- json-response [status body]
+  (-> (response/response (json/write-str body :escape-slash false))
+      (response/content-type "application/json; charset=utf-8")
+      (response/status status)))
+
+(defn- paste
+  "An upload from the editor's text, answered with JSON. The same rules as
+  `upload` apply; only the folder and name are chosen here."
+  [{:keys [static-dir clock]}
+   {params :form-params {file "file"} :multipart-params} _csrf]
+  (let [section (single params "section")
+        folder (image/paste-folder (single params "slug") (single params "title"))
+        refused #(json-response 400 {:error %})]
+    (if-let [error (image/upload-error section folder file)]
+      (refused error)
+      (let [section (image/parse-section section)
+            date (LocalDate/ofInstant (Instant/ofEpochMilli (clock)) ZoneOffset/UTC)
+            file-name (image/paste-name (image/clean-upload-name (:filename file)) date)]
+        (if-let [saved (files/upload! static-dir section folder file-name (:bytes file))]
+          (let [path (image/public-path section folder saved)]
+            (log-change "uploaded" section folder saved)
+            (json-response 200 {:path path :snippet (image/snippet path)}))
+          (refused (image/messages :taken)))))))
+
 (defn- for-image
   "Calls `(f admin params failed image)` with the existing image the form names,
   or shows the page with an error. `(failed error)` lists the image's folder."
@@ -121,11 +147,12 @@
     (failed (image/messages :missing))))
 
 (defn routes [admin]
-  (let [handler #(admin/protected-endpoint admin % admin/max-body-bytes)]
+  (let [handler #(admin/protected-endpoint admin % admin/max-body-bytes)
+        uploading #(admin/upload-endpoint admin %
+                                          {:max-body-bytes max-upload-body-bytes
+                                           :max-file-bytes image/max-upload-bytes})]
     [["/admin/media" {:get (handler show)}]
-     ["/admin/media/upload"
-      {:post (admin/upload-endpoint admin upload
-                                    {:max-body-bytes max-upload-body-bytes
-                                     :max-file-bytes image/max-upload-bytes})}]
+     ["/admin/media/upload" {:post (uploading upload)}]
+     ["/admin/media/paste" {:post (uploading paste)}]
      ["/admin/media/rename" {:post (handler (for-image rename))}]
      ["/admin/media/delete" {:post (handler (for-image delete))}]]))
