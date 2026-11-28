@@ -60,12 +60,12 @@
   "Shows the preview and hides the button it replaces."
   [panel]
   (set! (.-hidden panel) false)
-  (.add (.-classList (.closest panel ".admin-page--editor")) "has-live-preview")
   (when-let [button (js/document.querySelector "[data-preview-button]")]
     (set! (.-hidden button) true)))
 
 (defn init!
-  "Wires up the preview. Does nothing on pages without the editor."
+  "Wires up the preview and returns true once it is live. Does nothing on pages
+  without the editor."
   []
   (let [textarea (js/document.getElementById "body")
         panel (js/document.querySelector "[data-preview]")
@@ -78,4 +78,5 @@
         (.addEventListener textarea "input" (debounced update!))
         ;; Going back can restore typed text without an input event.
         (.addEventListener js/window "pageshow" update!)
-        (.addEventListener target "click" follow-link!)))))
+        (.addEventListener target "click" follow-link!)
+        true))))

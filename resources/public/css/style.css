@@ -1067,37 +1067,120 @@ a.btn { display: inline-block; text-decoration: none; }
   text-underline-offset: 3px;
 }
 
-.admin-preview {
-  margin-top: 28px;
+/* ─── Editor ─── */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
+
+.admin-editor-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 0;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--bg);
+}
+
+.admin-editor-bar__place,
+.admin-editor-bar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.admin-editor-bar__place .content-back { margin: 0; }
+.admin-editor-bar__place h1 { margin: 0; font-size: 18px; }
+.admin-editor-bar__place code { color: var(--muted); font-size: 13px; }
+
+/* One column: title and text, details, images, preview. */
+.admin-editor-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "main" "details" "picker" "preview";
+  gap: 20px;
+  align-items: start;
+}
+
+/* Its children are placed by the layout. The picker has to stay outside the
+   form, or pressing Enter in its filter would save. */
+.admin-editor { display: contents; }
+
+.admin-editor-main { grid-area: main; min-width: 0; }
+.admin-editor-details { grid-area: details; }
+.admin-media-picker { grid-area: picker; }
+.admin-preview { grid-area: preview; }
+
+.admin-editor-layout .admin-panel { margin-top: 0; }
+
+.admin-field.admin-editor-title input {
+  padding: 8px 0;
+  border: none;
+  border-bottom: 1px solid var(--hairline);
+  border-radius: 0;
+  font-size: 30px;
+  font-weight: 700;
+}
+
+.admin-editor-details summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.admin-editor-details[open] summary { margin-bottom: 14px; }
 
 /* Their display rules would otherwise win over the hidden attribute. */
 .admin-preview[hidden],
-[data-preview-button][hidden] {
+[data-preview-button][hidden],
+[data-preview-toggle][hidden] {
   display: none;
 }
 
-/* The live preview beside the form. The class is set by the script, so without
-   JavaScript the editor stays one column. */
+/* The mode classes are set by the script, so without JavaScript a requested
+   preview always shows. */
+.admin-page--editor.editor-mode--write .admin-preview { display: none; }
+
+[data-preview-toggle][aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #ffffff;
+}
+
 @media (min-width: 1100px) {
-  .admin-page--editor.has-live-preview {
-    max-width: 1500px;
+  .admin-page--editor { max-width: 1500px; }
+
+  .admin-editor-layout {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    grid-template-areas: "main details" "main picker" "preview preview";
+    /* So the sidebar's panels stay together at the top. */
+    grid-template-rows: auto 1fr auto;
   }
 
-  .admin-page--editor.has-live-preview .admin-live-layout {
-    display: grid;
+  .admin-editor-main { max-width: 860px; width: 100%; justify-self: center; }
+
+  .admin-page--editor.editor-mode--split .admin-editor-layout {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 20px;
-    /* A stretched column couldn't be sticky. */
-    align-items: start;
+    grid-template-areas: "main preview" "details preview" "picker preview";
+    grid-template-rows: auto auto 1fr;
   }
 
-  .admin-page--editor.has-live-preview .admin-preview {
+  .admin-page--editor.editor-mode--split .admin-preview {
     position: sticky;
-    top: 16px;
-    max-height: calc(100vh - 32px);
+    /* Below the sticky bar. */
+    top: 80px;
+    max-height: calc(100vh - 96px);
     overflow: auto;
-    margin-top: 0;
   }
 }
 
@@ -1293,6 +1376,9 @@ a.btn { display: inline-block; text-decoration: none; }
   .admin-picker-item img { width: 64px; height: 64px; }
 
   .admin-header h1 { font-size: 28px; }
+
+  /* The sticky bar mustn't take much of a small screen. */
+  .admin-editor-bar__place code { display: none; }
 }
 
 @media (max-width: 480px) {

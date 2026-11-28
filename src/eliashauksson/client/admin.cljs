@@ -1,9 +1,12 @@
 (ns eliashauksson.client.admin
   "Entry point of the admin editor's script, which is built apart from the
   public one so that visitors don't download the Markdown renderer."
-  (:require [eliashauksson.client.media-picker :as media-picker]
+  (:require [eliashauksson.client.editor-mode :as editor-mode]
+            [eliashauksson.client.media-picker :as media-picker]
             [eliashauksson.client.preview :as preview]))
 
 (defn init []
-  (preview/init!)
+  ;; The toggle only makes sense once there is a preview to show.
+  (when (preview/init!)
+    (editor-mode/init!))
   (media-picker/init!))

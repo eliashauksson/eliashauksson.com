@@ -79,6 +79,10 @@
 
 (def ^:private slug-pattern "[a-z0-9]+(-[a-z0-9]+)*")
 
+(def ^:private form-id
+  "Ties the buttons in the bar to the form."
+  "entry-form")
+
 (defn- language-field [lang]
   [:div.admin-field
    [:label {:for "lang"} "Language"]
@@ -87,42 +91,69 @@
       [:option {:value (name option) :selected (= option lang)}
        (str/upper-case (name option))])]])
 
-(defn- editor-form [{:keys [section lang new? form csrf action]}]
+(defn- editor-bar
+  "What stays in view while writing: where you are and what you can do."
+  [{:keys [section lang new? file live-slug]}]
+  [:div.admin-editor-bar
+   [:div.admin-editor-bar__place
+    [:a.content-back {:href (section-path section)} (admin/section-labels section)]
+    [:h1 (if new? "New " "Edit ") (single-names section)]
+    (when file
+      [:code file])]
+   [:div.admin-editor-bar__actions
+    (when live-slug
+      [:a.admin-link-button {:href (public-path section lang live-slug)} "View live"])
+    ;; Needs the script, which shows it in place of the Preview button below.
+    [:button.admin-secondary-button
+     {:type "button" :data-preview-toggle true :aria-pressed "false" :hidden true}
+     "Preview"]
+    ;; First submit button, so that pressing Enter in a field saves.
+    [:button.btn {:type "submit" :form form-id :name "action" :value "save"} "Save"]
+    [:button.admin-secondary-button
+     {:type "submit" :form form-id :name "action" :value "preview"
+      :formnovalidate true :data-preview-button true}
+     "Preview"]]])
+
+(defn- editor-form
+  "The title and text, then everything else about the entry. The stylesheet
+  lays the two out as columns; the form itself takes no space."
+  [{:keys [section lang new? form csrf action]}]
   (let [projects? (= :projects section)]
-    [:form.admin-form.admin-editor {:method "post" :action action}
+    [:form.admin-editor {:id form-id :method "post" :action action}
      (csrf-field csrf)
-     [:div.admin-grid
-      (field form :title "Title" {:required true})
-      (field form :slug (if projects? "Slug" "Slug (optional)") {:pattern slug-pattern})
-      (field form :date "Date" {:type "date" :required true})
-      (if projects?
-        (field form :status "Status" {})
-        (field form :related_project "Related project" {:pattern slug-pattern}))
-      (when new?
-        (language-field lang))]
-     (field form :summary "Summary" {})
-     (field form :tags "Tags" {:placeholder "electronics, bikepacking"})
-     (when projects?
-       (list
-        (field form :links "Links"
-               {:placeholder "Source code | https://github.com/example/repo"})
-        (field form :cover_image "Cover image"
-               {:placeholder "/static/img/projects/slug/image.jpg"})))
-     [:label.admin-checkbox
-      [:input {:type "checkbox" :name "draft" :checked (:draft form)}]
-      "Draft"]
-     [:div.admin-field
-      [:label {:for "body"} "Markdown body"]
-      ;; Browsers drop a newline right after the tag, so one is added to keep
-      ;; the body's own.
-      [:textarea {:id "body" :name "body" :rows 22} "\n" (:body form)]]
-     [:div.admin-actions
-      ;; First, so that pressing Enter in a field saves.
-      [:button.btn {:type "submit" :name "action" :value "save"} "Save"]
-      [:button.admin-secondary-button
-       {:type "submit" :name "action" :value "preview" :formnovalidate true
-        :data-preview-button true}
-       "Preview"]]]))
+     [:div.admin-form.admin-editor-main
+      [:div.admin-field.admin-editor-title
+       [:label.visually-hidden {:for "title"} "Title"]
+       [:input {:id "title" :name "title" :value (:title form) :required true
+                :placeholder "Title"}]]
+      [:div.admin-field
+       [:label.visually-hidden {:for "body"} "Markdown body"]
+       ;; Browsers drop a newline right after the tag, so one is added to keep
+       ;; the body's own.
+       [:textarea {:id "body" :name "body" :rows 22
+                   :placeholder "Write in Markdown"}
+        "\n" (:body form)]]]
+     [:details.admin-panel.admin-editor-details {:open true :data-details true}
+      [:summary "Details"]
+      [:div.admin-form
+       (field form :slug (if projects? "Slug" "Slug (optional)") {:pattern slug-pattern})
+       (field form :date "Date" {:type "date" :required true})
+       (when new?
+         (language-field lang))
+       (if projects?
+         (field form :status "Status" {})
+         (field form :related_project "Related project" {:pattern slug-pattern}))
+       (field form :summary "Summary" {})
+       (field form :tags "Tags" {:placeholder "electronics, bikepacking"})
+       (when projects?
+         (list
+          (field form :links "Links"
+                 {:placeholder "Source code | https://github.com/example/repo"})
+          (field form :cover_image "Cover image"
+                 {:placeholder "/static/img/projects/slug/image.jpg"})))
+       [:label.admin-checkbox
+        [:input {:type "checkbox" :name "draft" :checked (:draft form)}]
+        "Draft"]]]]))
 
 (defn- preview-panel
   "Hidden until there is something to show: the server's preview after the
@@ -173,28 +204,20 @@
   shown. `:preview` is the body as Hiccup, `:images` what the picker offers.
   `:message` reports what was just done; `:live-slug` is that of an entry that
   is public."
-  [{:keys [section lang new? file errors preview images message live-slug] :as options}]
-  (let [title (str (if new? "New " "Edit ") (single-names section))]
-    (admin/editor-page
-     title
-     [:section.admin-page.admin-page--editor
-      [:header.admin-header
-       [:a.content-back {:href (section-path section)} (admin/section-labels section)]
-       [:h1 title]
-       (when file
-         [:p [:code file]])
-       (when live-slug
-         [:p [:a {:href (public-path section lang live-slug)} "View live"]])]
-      (flash message)
-      (when (seq errors)
-        [:div.admin-flashes {:role "alert"}
-         (for [error errors]
-           [:p.admin-flash.admin-flash--error error])])
-      [:div.admin-live-layout
-       [:div.admin-editor-main
-        (editor-form options)
-        (media-picker images)]
-       (preview-panel preview)]])))
+  [{:keys [section new? errors preview images message] :as options}]
+  (admin/editor-page
+   (str (if new? "New " "Edit ") (single-names section))
+   [:section.admin-page.admin-page--editor
+    (editor-bar options)
+    (flash message)
+    (when (seq errors)
+      [:div.admin-flashes {:role "alert"}
+       (for [error errors]
+         [:p.admin-flash.admin-flash--error error])])
+    [:div.admin-editor-layout
+     (editor-form options)
+     (media-picker images)
+     (preview-panel preview)]]))
 
 (defn render-delete
   [{:keys [section csrf action title file]}]
