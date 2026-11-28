@@ -1,0 +1,82 @@
+(ns eliashauksson.views.admin
+  "The admin pages. They are English only and have their own page shell, without
+  the public navbar."
+  (:require [eliashauksson.i18n :as i18n]
+            [eliashauksson.views.layout :as layout]
+            [hiccup2.core :as h]))
+
+(def ^:private latest-count 6)
+
+(def ^:private section-labels
+  {:projects "Projects" :logbook "Logbook"})
+
+(defn- page
+  "Renders a full admin document as a string."
+  [title & content]
+  (str "<!DOCTYPE html>\n"
+       (h/html
+        [:html {:lang "en"}
+         [:head
+          [:meta {:charset "UTF-8"}]
+          [:meta {:name "viewport" :content "width=device-width, initial-scale=1"}]
+          [:meta {:name "robots" :content "noindex, nofollow"}]
+          [:title layout/site-name " - " title]
+          [:link {:rel "stylesheet" :href "/static/css/style.css"}]]
+         [:body
+          [:main.container content]]])))
+
+(defn render-login
+  "`:error` is a message to show; `:next` is the path to go to after logging
+  in."
+  [{:keys [error] next-path :next}]
+  (page "Admin Login"
+        [:section.admin-page.admin-page--narrow
+         [:header.admin-header
+          [:h1 "Admin Login"]]
+         (when error
+           [:div.admin-flashes
+            [:p.admin-flash.admin-flash--error {:role "alert"} error]])
+         [:form.admin-form {:method "post" :action "/admin/login"}
+          (when next-path
+            [:input {:type "hidden" :name "next" :value next-path}])
+          [:div.admin-field
+           [:label {:for "password"} "Password"]
+           [:input#password {:type "password" :name "password" :required true
+                             :autocomplete "current-password"}]]
+          [:button.btn {:type "submit"} "Sign in"]]]))
+
+(defn- latest-entry [{:keys [section slug title date]}]
+  [:li
+   [:span (section-labels section)]
+   [:strong [:a {:href (i18n/path i18n/default-lang (str "/" (name section) "/" slug))}
+             title]]
+   (when date
+     [:time {:datetime (str date)} (str date)])])
+
+(defn- stat [label entries]
+  [:div.admin-stat
+   [:span label]
+   [:strong (count entries)]])
+
+(defn render-dashboard
+  "`:projects` and `:logbook` are the published entries; `:latest` is all of
+  them, newest first. `:csrf` goes into the sign out form."
+  [{:keys [csrf projects logbook latest]}]
+  (page "Admin"
+        [:section.admin-page
+         [:header.admin-header.admin-header--split
+          [:div
+           [:h1 "Admin"]
+           [:p "Published content."]]
+          [:form {:method "post" :action "/admin/logout"}
+           [:input {:type "hidden" :name "csrf_token" :value csrf}]
+           [:button.admin-link-button {:type "submit"} "Sign out"]]]
+         [:div.admin-stats
+          (stat (section-labels :projects) projects)
+          (stat (section-labels :logbook) logbook)]
+         [:section.admin-panel
+          [:div.admin-panel__header
+           [:h2 "Latest entries"]]
+          (if (seq latest)
+            [:ul.admin-latest (map latest-entry (take latest-count latest))]
+            [:p "No entries yet."])]]))

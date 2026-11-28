@@ -7,14 +7,14 @@
 
 (deftest from-env-defaults
   (is (= {:port 3000 :production? false :content-dir "content" :static-dir "static"
-          :secret-key nil
+          :secret-key nil :admin-password nil
           :mail {:server nil :port nil :username nil :password nil
                  :use-tls? true :use-ssl? false :default-sender nil :recipient nil}}
          (config/from-env {}))))
 
 (deftest from-env-reads-values
   (is (= {:port 8000 :production? true :content-dir "/srv/content" :static-dir "/srv/static"
-          :secret-key secret}
+          :secret-key secret :admin-password nil}
          (dissoc (config/from-env {"PORT" "8000" "APP_ENV" "production" "SECRET_KEY" secret
                                    "CONTENT_DIR" "/srv/content" "STATIC_DIR" "/srv/static"})
                  :mail))))
@@ -36,6 +36,24 @@
     (is (thrown-with-msg? clojure.lang.ExceptionInfo #"SECRET_KEY"
                           (config/from-env (cond-> {"APP_ENV" "production"}
                                              short-secret (assoc "SECRET_KEY" short-secret)))))))
+
+(def ^:private admin-password (apply str (repeat 24 "p")))
+
+(deftest reads-the-admin-password
+  (is (= "pw" (:admin-password (config/from-env {"ADMIN_PASSWORD" "pw"}))))
+  (is (nil? (:admin-password (config/from-env {"ADMIN_PASSWORD" "  "})))))
+
+(deftest production-needs-a-long-admin-password-if-it-has-one
+  (let [env {"APP_ENV" "production" "SECRET_KEY" secret}
+        too-short (subs admin-password 1)
+        error (try (config/from-env (assoc env "ADMIN_PASSWORD" too-short))
+                   nil
+                   (catch clojure.lang.ExceptionInfo e e))]
+    (is (str/includes? (str (ex-message error)) "ADMIN_PASSWORD"))
+    (is (not (str/includes? (pr-str error) too-short)))
+    (is (= admin-password
+           (:admin-password (config/from-env (assoc env "ADMIN_PASSWORD" admin-password)))))
+    (is (nil? (:admin-password (config/from-env env))))))
 
 (deftest invalid-port-fails-fast
   (testing "non-numeric"
@@ -66,3 +84,10 @@
                                "MAIL_USERNAME" "me@x.y"})]
     (is (= "mine" (:secret-key result)))
     (is (= "" log))))
+
+(deftest startup-checks-warn-about-a-short-admin-password
+  (let [[_ log] (startup {"SECRET_KEY" "mine" "ADMIN_PASSWORD" "hunter2"})]
+    (is (str/includes? log "ADMIN_PASSWORD"))
+    (is (not (str/includes? log "hunter2"))))
+  (let [[_ log] (startup {"SECRET_KEY" "mine" "ADMIN_PASSWORD" admin-password})]
+    (is (not (str/includes? log "ADMIN_PASSWORD")))))

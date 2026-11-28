@@ -14,14 +14,18 @@ Work happens on branch `clojure-rewrite`. Production (eliashauksson.com) still r
 | 4 | Projects + logbook from `content/` (frontmatter, drafts, sort, language fallback) | ✅ done |
 | 5 | Error pages (404/500), localized, with exception logging | ✅ done |
 | 6 | Contact form (validation, honeypot, timing, entropy, disposable domains, rate limits, abuse hardening, SMTP) | ✅ done |
-| 7 | Admin (auth, CSRF, editor with cljs live preview, media manager) | todo |
+| 7 | Admin, in four parts: | in progress |
+| 7a | Admin auth: login, signed session cookie, CSRF, login limit, dashboard | ✅ done |
+| 7b | Admin editor without JavaScript (list, create, edit, delete) | todo |
+| 7c | Live Markdown preview in cljs | todo |
+| 7d | Media manager | todo |
 | 8 | Deploy: uberjar + systemd + Nginx, rewrite `deploy/`, switch production, merge to `master` | todo |
 
 Not yet ported but still in the repo: `deploy/` (still the Python deploy scripts).
 
 For step 8: images in `static/img/` are outside the jar, so Nginx must serve `/static/img/` from `STATIC_DIR/img/` and pass the rest of `/static/` to the app's assets. `content/` and `static/` must be deployed next to the jar (or pointed at with `CONTENT_DIR`/`STATIC_DIR`).
 
-Also for step 8, the contact form relies on Nginx: it must send `Host $host` (cross-site check) and `X-Forwarded-For $proxy_add_x_forwarded_for` (without it every visitor shares one rate limit), should buffer request bodies (slow uploads), and should set `client_max_body_size`; a site-wide `limit_req` replaces Flask's global default limit. The systemd unit needs `APP_ENV=production`, `SECRET_KEY` and the `MAIL_*` variables.
+Also for step 8, the contact form relies on Nginx: it must send `Host $host` (cross-site check) and `X-Forwarded-For $proxy_add_x_forwarded_for` (without it every visitor shares one rate limit), should buffer request bodies (slow uploads), and should set `client_max_body_size`; a site-wide `limit_req` replaces Flask's global default limit. The systemd unit needs `APP_ENV=production`, `SECRET_KEY`, the `MAIL_*` variables and, to turn the admin on, `ADMIN_PASSWORD` (24+ characters, or the app won't start). The admin login relies on the same `Host` and `X-Forwarded-For` headers; Nginx may add a `limit_req` on `/admin/login`.
 
 ## Stack
 
@@ -62,6 +66,9 @@ src/eliashauksson/
   contact_handler.clj  contact requests: rate limits, used tokens, sending, logging
   spam.clj          honeypot, length, repetition, entropy, disposable domain checks
   form_token.clj    HMAC-signed, single-use form tokens
+  signing.clj       HMAC, SHA-256, random hex, constant-time compare
+  admin_session.clj signed admin session cookie, CSRF token, password and `next` checks (pure)
+  admin_handler.clj admin routes: login, logout, dashboard
   rate_limit.clj    in-memory moving-window limiter
   request.clj       client IP, rate limit key, cross-site check
   mail.clj          builds and sends the contact mail over SMTP
@@ -71,6 +78,7 @@ src/eliashauksson/
   views/about.clj   about page: intro headline + profile text
   views/contact.clj contact form and profile links
   views/error.clj   404 and 500 page
+  views/admin.clj   admin login and dashboard, with their own page shell
   views/entries.clj list and detail page parts shared by the next two
   views/projects.clj  project list + detail
   views/logbook.clj   logbook list + detail (links the related project)
@@ -107,6 +115,7 @@ make ci          # fmt-check lint test build — must pass before every commit
 
 - `handler/app` takes the config map and returns the full Ring handler; tests call it directly with ring-mock — no server needed.
 - Routes: `/` → 302 `/home`, `/de` and `/de/` → 302 `/de/home`, `/home`, `/about`, `/projects`, `/projects/:slug`, `/logbook`, `/logbook/:slug`, `/contact` (GET and POST) and their `/de/...` versions, `/health` (plain `ok`), `/static/*` from `resources/public` and then from `STATIC_DIR` on disk, everything else the 404 page (including wrong methods).
+- Admin routes `/admin`, `/admin/`, `/admin/login` (GET and POST) and `/admin/logout` (POST) exist only when `ADMIN_PASSWORD` is set; otherwise those URLs are the 404 page. They are English only, so they aren't in `handler/pages` or `i18n/path`. `admin_handler/log-in` runs: body over 16 KB (413), cross-site (403), 5/min and 20/hour per client (429), password. Every response of a matched admin route has `Cache-Control: no-store` and `X-Robots-Tag: noindex, nofollow`. The dashboard lists published English entries only (drafts will show up with the editor).
 - Error pages (`views/error.clj`) use the normal layout and `error_<status>_*` strings. Outside a language route the language comes from the URL prefix (`i18n/lang-of-path`). `middleware/wrap-exceptions` logs anything thrown to stderr, answers with the 500 page (no details in the body) and falls back to plain text if that page fails too. It sits inside the security headers wrapper.
 - Every route is added once per language (`i18n/path`: English unprefixed, German under `/de`); fixed pages are listed in `handler/pages`. Views receive `{:lang :text :about-md :nav-sections}`, plus `:entries` (lists) or `:entry` (details, logbook also `:related-project`). The handler does the file reading; views stay pure. look strings up with `i18n/t`, which throws on a missing key.
 - `handler/app` loads translations and page text (`resources/content/`) once, and fails if the languages' key sets differ, English page text is missing or the content directory doesn't exist. The REPL dev server rebuilds the handler per request, so page text edits show on reload; the jar needs a rebuild.
@@ -127,6 +136,7 @@ make ci          # fmt-check lint test build — must pass before every commit
 | `CONTENT_DIR` | `content` | Projects and logbook Markdown; startup fails if missing |
 | `STATIC_DIR` | `static` | Content images, served under `/static/` |
 | `SECRET_KEY` | random per start | Signs contact form tokens; at least 32 characters are required in production |
+| `ADMIN_PASSWORD` | — | Turns on `/admin`; production requires at least 24 characters, elsewhere a shorter one only warns |
 | `MAIL_SERVER`, `MAIL_PORT` | — | SMTP server; an invalid port fails at startup |
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | — | SMTP login, used when both are set |
 | `MAIL_USE_TLS` | `1` | STARTTLS, required when on (no plain-text fallback); true is `1`/`true`/`yes`/`on` |
@@ -166,6 +176,9 @@ Personal overrides go in `.claude/settings.local.json` (gitignored).
 
 - Contact form: the visitor controls only the Reply-To (exactly one bare address) and the text of the mail; From and To come from config. Control and format characters are stripped from all fields and the name is a single line.
 - Form tokens (`<ms>.<nonce>.<HMAC>`) replace Flask's session cookie: no cookies, 24 h lifetime, one successful use. Cross-site POSTs are rejected by `Sec-Fetch-Site` and `Origin`; requests with neither header pass on to the other checks.
+- Admin sessions are a signed cookie (`<expires ms>.<nonce>.<HMAC>`, 12 h; `HttpOnly`, `SameSite=Strict`, `Path=/admin`, `Secure` in production), so there is no server-side state. The key is derived from `SECRET_KEY` and `ADMIN_PASSWORD`: contact form tokens aren't sessions, and changing either ends all sessions. Logout only clears the browser's cookie: a copied one stays valid until it expires. Without a set `SECRET_KEY` (development), restarts log the admin out.
+- Admin POSTs with a session need its `csrf_token` (an HMAC of the cookie); protected POST routes must check the session first. Login and logout also reject cross-site requests; for logout this matters because a request without a session clears the cookie. `next` only accepts plain `/admin/...` paths.
+- There is deliberately no global login limit (it would let anyone lock the admin out); the 24-character minimum is what stops guessing spread over many addresses. Failed logins log `admin login ip=… reason=…` to stderr, never the password.
 - Rate limits count IPv4 addresses and IPv6 /64 blocks, using only the last `X-Forwarded-For` entry (trusted because Jetty listens on localhost behind Nginx). At most 10 000 clients are tracked; new ones are denied beyond that. The global cap protects the mailbox and SMTP account, at the price that a flood can block real messages for a while.
 - Blocked submissions log one tab-separated `spam ip=… reason=… email=…` line to stderr (journald). Repeated rate limit, global cap and cross-site rejections are not logged every time.
 - POST handlers read only `:form-params` (never query parameters), accept only single string values and sit behind `middleware/wrap-max-body`.

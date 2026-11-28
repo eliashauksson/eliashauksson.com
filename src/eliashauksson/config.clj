@@ -4,14 +4,20 @@
   `from-env` is pure over the env map so it can be tested without touching
   the real process environment."
   (:require [clojure.string :as str]
-            [eliashauksson.form-token :as form-token]
-            [eliashauksson.mail :as mail]))
+            [eliashauksson.mail :as mail]
+            [eliashauksson.signing :as signing]))
 
 (def default-port 3000)
 
 (def min-secret-length
   "Required of SECRET_KEY in production."
   32)
+
+(def min-admin-password-length
+  "Required of ADMIN_PASSWORD in production. Limits per client don't stop
+  guessing from many addresses; a long password does, and unlike a limit for
+  all clients together it can't be used to lock the admin out."
+  24)
 
 (defn- parse-port [variable raw]
   (let [port (some-> raw parse-long)]
@@ -51,6 +57,17 @@
                       {})))
     secret))
 
+(defn- short-admin-password? [password]
+  (and (some? password) (< (count password) min-admin-password-length)))
+
+(defn- admin-password [env production?]
+  (let [password (present env "ADMIN_PASSWORD")]
+    (when (and production? (short-admin-password? password))
+      (throw (ex-info (str "ADMIN_PASSWORD of at least " min-admin-password-length
+                           " characters is required in production")
+                      {})))
+    password))
+
 (defn from-env
   "Builds the config map from a map of environment variable names to values."
   [env]
@@ -58,6 +75,8 @@
     {:port (if-let [raw (get env "PORT")] (parse-port "PORT" raw) default-port)
      :production? production?
      :secret-key (secret-key env production?)
+     ;; Unset turns the admin pages off.
+     :admin-password (admin-password env production?)
      :mail (mail-settings env)
      ;; Both relative to the working directory unless absolute.
      :content-dir (get env "CONTENT_DIR" "content")
@@ -76,10 +95,13 @@
   [config]
   (when-let [missing (seq (mail/missing-settings (:mail config)))]
     (warn "the contact form can't send mail, missing" (str/join ", " missing)))
+  (when (short-admin-password? (:admin-password config))
+    (warn "ADMIN_PASSWORD is shorter than" min-admin-password-length
+          "characters; production would refuse it."))
   (if (:secret-key config)
     config
     (do (warn "SECRET_KEY is not set; using a temporary one.")
-        (assoc config :secret-key (form-token/random-hex 32)))))
+        (assoc config :secret-key (signing/random-hex 32)))))
 
 (defn load-config
   "Reads the config from the real process environment."

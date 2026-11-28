@@ -1,6 +1,7 @@
 (ns eliashauksson.handler
   "Routing: maps URLs to page handlers and serves static assets."
   (:require [clojure.java.io :as io]
+            [eliashauksson.admin-handler :as admin-handler]
             [eliashauksson.contact-handler :as contact-handler]
             [eliashauksson.content :as content]
             [eliashauksson.entries :as entries]
@@ -105,6 +106,13 @@
                                                    :about-md (get about lang)})))
         i18n/languages))
 
+(defn- admin-routes
+  "Without a password there is no admin, and its URLs are 404 like any other
+  unknown path."
+  [{:keys [admin-password] :as config}]
+  (when admin-password
+    (admin-handler/routes (admin-handler/services config) config)))
+
 (defn- check-content-dir [{:keys [content-dir]}]
   ;; A wrong path would otherwise just look like a site without any entries.
   (when-not (.isDirectory (io/file content-dir))
@@ -122,10 +130,11 @@
                                      status))
         not-found #(error-page % 404)]
     (-> (ring/ring-handler
-         (ring/router (routes config
-                              (contact-handler/services config)
-                              translations
-                              (content/load-localized "about.md")))
+         (ring/router (into (routes config
+                                    (contact-handler/services config)
+                                    translations
+                                    (content/load-localized "about.md"))
+                            (admin-routes config)))
          (ring/routes
           ;; Assets are served at /static/, matching the URLs Nginx serves
           ;; directly in production: first those shipped under resources/public,

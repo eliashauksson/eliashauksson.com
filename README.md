@@ -22,6 +22,10 @@ For interactive development run `make repl` and evaluate `(go)`, with `make watc
 
 The contact form sends over SMTP, configured with environment variables (`.env.example` lists them; `.env` files are not loaded by the app). To send from your machine, export them before starting, e.g. `set -a; . ./.env; set +a; make run`. Without them the form shows a send error and the reason is logged. Production also needs `APP_ENV=production` and a `SECRET_KEY` of at least 32 characters (`openssl rand -hex 32`).
 
+## Admin
+
+Setting `ADMIN_PASSWORD` turns on `/admin`; without it those URLs are a 404. So far it has a login and a dashboard of the published entries. A login lasts 12 hours. Changing the password or `SECRET_KEY` signs everyone out. Production refuses to start with a password shorter than 24 characters (`openssl rand -hex 24` makes a good one).
+
 ## Writing projects and logbook entries
 
 Add a Markdown file to `content/projects/<lang>/` or `content/logbook/<lang>/` (`en` or `de`). The running site picks it up on the next request.
