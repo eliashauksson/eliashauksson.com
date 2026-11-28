@@ -1408,7 +1408,20 @@ a.btn { display: inline-block; text-decoration: none; }
   .admin-header h1 { font-size: 28px; }
 
   /* The sticky bar mustn't take much of a small screen. */
-  .admin-editor-bar__place code { display: none; }
+  /* The bar stays on screen, so it keeps to two rows. */
+  .admin-editor-bar { gap: 6px; padding: 8px 0; }
+  .admin-editor-bar__place code,
+  .admin-editor-bar [data-text-stats] { display: none; }
+  .admin-editor-bar__actions { gap: 4px; }
+  .admin-editor-bar__actions > * { padding-inline: 8px; }
+
+  .admin-editor-bar__place h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 
 @media (max-width: 480px) {
