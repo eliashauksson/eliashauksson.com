@@ -1,7 +1,8 @@
 (ns eliashauksson.middleware
   "Ring middleware shared by every route."
   (:require [clojure.stacktrace :as stacktrace]
-            [clojure.string :as str]))
+            [clojure.string :as str]
+            [ring.middleware.head :as head]))
 
 (def csp-directives
   "Content-Security-Policy as data, so variants can override single directives
@@ -57,6 +58,23 @@
     (fn [request]
       (when-let [response (handler request)]
         (update response :headers #(merge headers %))))))
+
+(defn- with-length
+  "Sets Content-Length for a text body. Without the body, Jetty would announce 0."
+  [{:keys [body] :as response}]
+  (cond-> response
+    (string? body) (assoc-in [:headers "Content-Length"]
+                             (str (alength (.getBytes ^String body "UTF-8"))))))
+
+(defn wrap-head
+  "Answers HEAD like GET, without the body but with its length. `handler` sees
+  a GET, so GET must stay free of side effects."
+  [handler]
+  (fn [request]
+    (let [response (handler (head/head-request request))]
+      (if (= :head (:request-method request))
+        (some-> response with-length (head/head-response request))
+        response))))
 
 (def ^:private too-large-response
   {:status 413

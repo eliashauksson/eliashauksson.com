@@ -152,5 +152,8 @@
           (ring/create-default-handler {:not-found not-found
                                         :method-not-allowed not-found})))
         (middleware/wrap-exceptions (fn [request _error] (error-page request 500)))
+        ;; HEAD is a GET without the body: uptime monitors and link checkers use
+        ;; it. Outside the exception handling, so error pages lose theirs too.
+        (middleware/wrap-head)
         ;; Outermost, so error responses get the headers too.
         (middleware/wrap-security-headers config))))

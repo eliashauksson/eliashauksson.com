@@ -256,3 +256,20 @@
   (doseq [method [:trace :options :put :delete :patch]
           path ["/home" "/contact" "/health"]]
     (is (= 404 (:status (app (mock/request method path)))) [method path])))
+
+(deftest head-answers-like-get-without-a-body
+  (doseq [path ["/" "/home" "/de/about" "/contact" "/projects/alpha" "/health"
+                "/static/css/style.css" "/nope"]]
+    (let [got (binding [*err* (java.io.StringWriter.)]
+                (app (mock/request :get path)))
+          head (binding [*err* (java.io.StringWriter.)]
+                 (app (mock/request :head path)))]
+      (is (= (:status got) (:status head)) path)
+      (is (nil? (:body head)) path)
+      (is (= (get-in got [:headers "Content-Type"])
+             (get-in head [:headers "Content-Type"])) path)
+      (is (= "nosniff" (get-in head [:headers "X-Content-Type-Options"])) path))))
+
+(deftest head-doesnt-reach-post-only-routes
+  (let [admin (handler/app (assoc config :admin-password "pw"))]
+    (is (= 404 (:status (admin (mock/request :head "/admin/logout")))))))

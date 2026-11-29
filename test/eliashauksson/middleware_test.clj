@@ -106,3 +106,14 @@
     (binding [*err* log]
       (is (= 400 (:status (handler {:headers {} :body cut-off})))))
     (is (= "" (str log)))))
+
+(deftest head-gets-the-length-of-the-body-it-leaves-out
+  (let [handler (middleware/wrap-head
+                 (fn [{:keys [request-method]}]
+                   {:status 200 :headers {} :body (str "Elías " (name request-method))}))
+        response (handler {:request-method :head :headers {}})]
+    (is (nil? (:body response)))
+    ;; Bytes, not characters, and of the page a GET would send.
+    (is (= "10" (get-in response [:headers "Content-Length"])))
+    (is (nil? (get-in (handler {:request-method :get :headers {}})
+                      [:headers "Content-Length"])))))
