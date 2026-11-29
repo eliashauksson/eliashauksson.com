@@ -1,10 +1,10 @@
 # eliashauksson.com — project guide for Claude Code
 
-Personal website of Elías Hauksson, electrical engineering student. Being rewritten from Flask/Python to **Clojure (server) + ClojureScript (browser)**, one feature at a time.
+Personal website of Elías Hauksson, electrical engineering student. Written in **Clojure (server) + ClojureScript (browser)**, rewritten from Flask/Python one feature at a time.
 
 ## Migration status
 
-Work happens on branch `clojure-rewrite`. Production (eliashauksson.com) has run this branch since 2026-11-29; the old Flask server no longer exists. `master` still holds the Flask code until the merge; it is readable with `git show master:<path>` (e.g. `master:app/routes.py`, `master:static/html/contact.html`).
+The rewrite is finished and merged into `master`. Production (eliashauksson.com) has run it since 2026-11-29; the old Flask server no longer exists. The Flask code is tagged `flask-final` and readable with `git show flask-final:<path>` (e.g. `flask-final:app/routes.py`, `flask-final:static/html/contact.html`).
 
 | # | Step | Status |
 |---|---|---|
@@ -19,24 +19,22 @@ Work happens on branch `clojure-rewrite`. Production (eliashauksson.com) has run
 | 7b | Admin editor without JavaScript (list, create, edit, preview, delete) | ✅ done |
 | 7c | Live Markdown preview in cljs | ✅ done |
 | 7d | Media manager (upload, search, rename, trash, editor image picker) | ✅ done |
-| 8 | Deploy: uberjar + systemd + Nginx on a new Ubuntu 26.04 server, in four parts: | in progress |
+| 8 | Deploy: uberjar + systemd + Nginx on a new Ubuntu 26.04 server, in four parts: | ✅ done |
 | 8a | Deploy files in `deploy/`, `make` targets, live checks | ✅ done |
 | 8b | Rehearsal on the new server under a temporary name | ✅ done |
 | 8c | Before the switch: dependency check, certificate (Flask's content and URL comparison dropped) | ✅ done |
-| 8d | Switch DNS, check live, merge to `master` | DNS and checks done, merge todo |
+| 8d | Switch DNS, check live, merge to `master` | ✅ done |
 
 ### Deploying (step 8)
 
 README "Deploying" has the commands. Rules to keep:
 - **The server's content and images are the real copy.** They are edited in the admin, live in `/srv/site`, and a deploy never touches them. `make push-content` is only for the first fill and refuses to overwrite (`REPLACE=1` moves the old data to `/srv/site-old-<stamp>/`). `content/` and `static/img/` in the repo are for development and that first fill. `make pull-content` is the backup; it writes outside the repo, which must never get drafts or images written on the server.
-- The jar is built and tested on the developer's machine (`make deploy`, from a clean `master`; `BRANCH_OK=1` for the rehearsal). The server has Java, Nginx and certbot, no build tools. A release that doesn't answer `/health` is rolled back.
+- The jar is built and tested on the developer's machine (`make deploy`, from a clean `master`; `BRANCH_OK=1` to try another branch). The server has Java, Nginx and certbot, no build tools. A release that doesn't answer `/health` is rolled back.
 - Nginx serves `/static/img/` from `/srv/site/static/img/` and passes everything else to the app, so nothing in the jar may live under `resources/public/img/` (a test checks it; the home hero is in `public/images/`).
 - Server files are changed in `deploy/` and applied with `make server-setup`, not edited on the server. Nginx's body and rate limits sit a little above the app's: change them together. `deploy/check-live.sh` relies on Nginx letting 6 login attempts through at once, so that the sixth tests the app's limit.
 - The app's trash for images moves files between the two writable directories. Under the sandbox they are separate mounts, so such a move must not use `ATOMIC_MOVE`.
 
-**Left for 8d:** merge to `master`; until then deploy with `BRANCH_OK=1`.
-
-**How the switch went:** the old server was gone before it, so none of Flask's live content was taken over and there was nothing to compare URLs with or keep as a way back. The server was filled from this branch's `content/` and `static/img/`. The Dynamo Buffer project and logbook entry, which are only in `master`, were deliberately not restored.
+**How the switch went:** the old server was gone before it, so none of Flask's live content was taken over and there was nothing to compare URLs with or keep as a way back. The server was filled from this branch's `content/` and `static/img/`. The Dynamo Buffer project and logbook entry, which are only in `flask-final`, were deliberately not restored.
 
 **Dev tool advisories (OSV, 2026-11-29, not fixed):** none in the runtime tree, but some in test, lint, build, npm and shadow-cljs dependencies, most of them in shadow-cljs's Undertow (its dev server). Whether `make watch` is reachable from the network hasn't been checked.
 
@@ -246,7 +244,7 @@ Personal overrides go in `.claude/settings.local.json` (gitignored).
 - **Incremental:** one roadmap step (or smaller) per change. Every change keeps the site working and lands with tests.
 - **`make ci` must pass** before committing. Install the hook with `make hooks`.
 - **After every codebase change, update all project documentation files** (`CLAUDE.md`, `README.md`, other root `*.md`) — keep the migration table and layout accurate; only touch affected sections.
-- When porting a feature, read the old implementation from `master` first and keep its behaviour (and security properties) unless deliberately changed.
+- When changing something Flask also did, check the old implementation (`flask-final`) and keep its security properties unless deliberately changed.
 
 ## Coding principles
 

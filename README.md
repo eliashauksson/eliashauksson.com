@@ -2,7 +2,7 @@
 
 Personal website of Elías Hauksson, written in Clojure (Ring, Reitit, Hiccup) with small ClojureScript scripts.
 
-> Production runs the rewrite from branch `clojure-rewrite`, which isn't merged yet: `master` still holds the old Flask app. See the migration table in `CLAUDE.md`.
+> The site was rewritten from Flask; the last Flask version is tagged `flask-final`.
 
 ## Requirements
 
