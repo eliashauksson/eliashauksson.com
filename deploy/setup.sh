@@ -174,8 +174,10 @@ KbdInteractiveAuthentication no
 PermitRootLogin no
 SSHD
 sshd -t
+# Read once: `grep -q` stopping early in a pipe from sshd would fail under pipefail.
+effective="$(sshd -T)"
 for setting in "passwordauthentication no" "kbdinteractiveauthentication no" "permitrootlogin no"; do
-  sshd -T | grep -qx "$setting" || die "SSH still doesn't have '$setting'; check /etc/ssh"
+  grep -qx "$setting" <<<"$effective" || die "SSH still doesn't have '$setting'; check /etc/ssh"
 done
 systemctl try-reload-or-restart ssh
 echo "Keys only, no root login. Check that you can log in from a second terminal before closing this one."
