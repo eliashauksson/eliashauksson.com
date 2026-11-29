@@ -39,8 +39,8 @@
 
 (defn render-login
   "`:error` is a message to show; `:next` is the path to go to after logging
-  in."
-  [{:keys [error] next-path :next}]
+  in; `:two-factor?` asks for a one-time code too."
+  [{:keys [error two-factor?] next-path :next}]
   (page "Admin Login"
         [:section.admin-page.admin-page--narrow
          [:header.admin-header
@@ -55,6 +55,11 @@
            [:label {:for "password"} "Password"]
            [:input#password {:type "password" :name "password" :required true
                              :autocomplete "current-password"}]]
+          (when two-factor?
+            [:div.admin-field
+             [:label {:for "code"} "Code from your authenticator app"]
+             [:input#code {:type "text" :name "code" :required true
+                           :inputmode "numeric" :autocomplete "one-time-code"}]])
           [:button.btn {:type "submit"} "Sign in"]]]))
 
 (defn- latest-entry [{:keys [section slug title date]}]

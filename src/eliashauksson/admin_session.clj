@@ -11,9 +11,10 @@
 (defn signing-key
   "The key for admin sessions, derived so that nothing else signed with
   `secret` is accepted as one. The contact form hands out tokens of the same
-  shape to anyone."
-  [secret password]
-  (signing/sign secret (str "admin-session\n" password)))
+  shape to anyone. Changing the password or the one-time code secret (nil if
+  unused) changes it."
+  [secret password totp-secret]
+  (signing/sign secret (str "admin-session\n" password "\n" totp-secret)))
 
 (defn issue [k now-ms]
   (let [payload (str (+ now-ms max-age-ms) "." (signing/random-hex 16))]

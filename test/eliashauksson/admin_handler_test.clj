@@ -5,6 +5,7 @@
             [eliashauksson.admin-session :as session]
             [eliashauksson.form-token :as form-token]
             [eliashauksson.handler :as handler]
+            [eliashauksson.totp :as totp]
             [ring.mock.request :as mock]))
 
 (def ^:private password "correct horse battery staple")
@@ -227,3 +228,54 @@
     (is (str/includes? (set-cookie login) "admin_session="))
     (is (= 302 (:status logout)))
     (is (str/includes? (set-cookie logout) "Max-Age=0"))))
+
+(def ^:private totp-secret "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ")
+
+(defn- code-now [{:keys [now]}]
+  (totp/code (totp/decode-base32 totp-secret) (totp/step-at @now)))
+
+(defn- two-factor-site []
+  (site {:admin-totp-secret totp-secret}))
+
+(defn- with-code [admin code]
+  (log-in admin (cond-> {"password" password} code (assoc "code" code))))
+
+(deftest the-login-page-asks-for-a-code-only-with-two-factors
+  (let [asks? #(str/includes? (:body ((:app %) (request :get "/admin/login")))
+                              "name=\"code\"")]
+    (is (asks? (two-factor-site)))
+    (is (not (asks? (site))))))
+
+(deftest password-and-code-log-in-once
+  (let [admin (two-factor-site)
+        code (code-now admin)]
+    (is (= 302 (:status (with-code admin code))))
+    (let [again (with-code admin code)]
+      (is (= 200 (:status again)))
+      (is (nil? (set-cookie again))))))
+
+(deftest a-wrong-code-looks-like-a-wrong-password
+  (let [{:keys [log] :as admin} (two-factor-site)
+        wrong-password (log-in admin {"password" "wrong" "code" (code-now admin)})
+        responses [(with-code admin nil) (with-code admin "000000")]]
+    (is (str/includes? (:body wrong-password) "Invalid password or code."))
+    (doseq [response responses]
+      (is (= (select-keys wrong-password [:status :body :headers])
+             (select-keys response [:status :body :headers]))))
+    (is (str/includes? (str log) "reason=bad_code"))
+    (is (not (str/includes? (str log) "000000")))))
+
+(deftest guessing-the-code-from-many-addresses-locks-it
+  (let [{:keys [app log] :as admin} (two-factor-site)
+        from (fn [i code]
+               (app (-> (request :post "/admin/login" {"password" password "code" code})
+                        (mock/header "x-forwarded-for" (str "203.0.113." i)))))
+        right (code-now admin)
+        wrong (first (remove #(totp/matching-step (totp/decode-base32 totp-secret) %
+                                                  @(:now admin))
+                             (map #(format "%06d" %) (range))))]
+    (dotimes [i 5] (from i wrong))
+    (let [response (from 100 right)]
+      (is (= 200 (:status response)))
+      (is (nil? (set-cookie response))))
+    (is (str/includes? (str log) "reason=code_locked"))))

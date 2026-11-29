@@ -7,14 +7,14 @@
 
 (deftest from-env-defaults
   (is (= {:port 3000 :production? false :content-dir "content" :static-dir "static"
-          :secret-key nil :admin-password nil
+          :secret-key nil :admin-password nil :admin-totp-secret nil
           :mail {:server nil :port nil :username nil :password nil
                  :use-tls? true :use-ssl? false :default-sender nil :recipient nil}}
          (config/from-env {}))))
 
 (deftest from-env-reads-values
   (is (= {:port 8000 :production? true :content-dir "/srv/content" :static-dir "/srv/static"
-          :secret-key secret :admin-password nil}
+          :secret-key secret :admin-password nil :admin-totp-secret nil}
          (dissoc (config/from-env {"PORT" "8000" "APP_ENV" "production" "SECRET_KEY" secret
                                    "CONTENT_DIR" "/srv/content" "STATIC_DIR" "/srv/static"})
                  :mail))))
@@ -43,8 +43,27 @@
   (is (= "pw" (:admin-password (config/from-env {"ADMIN_PASSWORD" "pw"}))))
   (is (nil? (:admin-password (config/from-env {"ADMIN_PASSWORD" "  "})))))
 
+(def ^:private totp-secret (apply str (repeat 32 "A")))
+
+(deftest production-needs-a-second-factor-for-the-admin
+  (let [env {"APP_ENV" "production" "SECRET_KEY" secret "ADMIN_PASSWORD" admin-password}]
+    (is (thrown-with-msg? clojure.lang.ExceptionInfo #"ADMIN_TOTP_SECRET is required"
+                          (config/from-env env)))
+    (is (= totp-secret
+           (:admin-totp-secret
+            (config/from-env (assoc env "ADMIN_TOTP_SECRET" totp-secret)))))))
+
+(deftest a-bad-totp-secret-is-refused-without-showing-it
+  (doseq [bad ["not base32 !" (subs totp-secret 1)]]
+    (let [error (try (config/from-env {"ADMIN_TOTP_SECRET" bad})
+                     nil
+                     (catch clojure.lang.ExceptionInfo e e))]
+      (is (str/includes? (str (ex-message error)) "ADMIN_TOTP_SECRET") bad)
+      (is (not (str/includes? (pr-str error) bad))))))
+
 (deftest production-needs-a-long-admin-password-if-it-has-one
-  (let [env {"APP_ENV" "production" "SECRET_KEY" secret}
+  (let [env {"APP_ENV" "production" "SECRET_KEY" secret
+             "ADMIN_TOTP_SECRET" totp-secret}
         too-short (subs admin-password 1)
         error (try (config/from-env (assoc env "ADMIN_PASSWORD" too-short))
                    nil

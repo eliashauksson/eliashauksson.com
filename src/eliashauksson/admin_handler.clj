@@ -8,6 +8,7 @@
             [eliashauksson.middleware :as middleware]
             [eliashauksson.rate-limit :as rate-limit]
             [eliashauksson.request :as request]
+            [eliashauksson.second-factor :as second-factor]
             [eliashauksson.views.admin :as view]
             [ring.middleware.cookies :as cookies]
             [ring.middleware.multipart-params :as multipart]
@@ -28,11 +29,14 @@
 (defn services
   "The admin pages' dependencies and state. The login limits live in memory, so
   they start over with every call. `:clock` is there for tests."
-  [{:keys [secret-key admin-password production? clock content-dir static-dir]}]
+  [{:keys [secret-key admin-password admin-totp-secret production? clock content-dir
+           static-dir]}]
   (when-not (and secret-key admin-password)
     (throw (ex-info "The admin pages need :secret-key and :admin-password" {})))
-  {:signing-key (session/signing-key secret-key admin-password)
+  {:signing-key (session/signing-key secret-key admin-password admin-totp-secret)
    :password admin-password
+   ;; Nil without a secret, which production doesn't allow.
+   :check-code (some-> admin-totp-secret second-factor/checker)
    :content-dir content-dir
    :static-dir static-dir
    :production? production?
@@ -105,40 +109,53 @@
                 :logbook logbook
                 :latest (entries/newest-first (concat projects logbook))}))))
 
-(defn- show-login [admin {:keys [query-params] :as request}]
+(defn- show-login [{:keys [check-code] :as admin} {:keys [query-params] :as request}]
   (if (current-session admin request)
     (response/redirect "/admin")
     (let [next-path (get query-params "next")]
       (html 200 (view/render-login
-                 {:next (when next-path (session/safe-next next-path))})))))
+                 {:next (when next-path (session/safe-next next-path))
+                  :two-factor? (some? check-code)})))))
+
+(defn- refusal
+  "Why these credentials aren't accepted, or nil if they are. The code is only
+  looked at once the password is right."
+  [{:keys [password check-code clock]} params]
+  (cond
+    (not (session/password-matches? password (get params "password"))) :bad_password
+    check-code (let [result (check-code (get params "code") (clock))]
+                 (when-not (= :ok result)
+                   result))))
 
 (defn- log-in
-  "Checks, in this order: cross-site, the client's limit, the password."
-  [{:keys [signing-key password clock login-limiter] :as admin}
+  "Checks, in this order: cross-site, the client's limit, the password, the
+  one-time code."
+  [{:keys [signing-key check-code clock login-limiter] :as admin}
    {params :form-params :as request}]
   (let [next-path (session/safe-next (get params "next"))
         failed (fn [status error]
-                 (html status (view/render-login {:error error :next next-path})))]
+                 (html status (view/render-login {:error error
+                                                  :next next-path
+                                                  :two-factor? (some? check-code)})))]
     ;; Before the limit, so that another site can't use up the admin's attempts.
     (if (request/cross-site? request)
       (failed 403 "Sign in from this site.")
       (let [{:keys [allowed? report]}
             (login-limiter (request/rate-key (request/client-ip request)) (clock))]
-        (cond
-          (not allowed?)
+        (if-not allowed?
           (do (when report
                 (log-login request (str "reason=" (name report))))
               (failed 429 "Too many attempts. Try again later."))
-
-          (session/password-matches? password (get params "password"))
-          (-> (response/redirect next-path)
-              (assoc :cookies (session-cookie admin
-                                              (session/issue signing-key (clock))
-                                              (quot session/max-age-ms 1000))))
-
-          :else
-          (do (log-login request "reason=bad_password")
-              (failed 200 "Invalid password.")))))))
+          (if-let [reason (refusal admin params)]
+            ;; A bad_code in the log means someone has the password.
+            (do (log-login request (str "reason=" (name reason)))
+                ;; The same answer whatever was wrong: another one would tell a
+                ;; guesser that the password was right.
+                (failed 200 (if check-code "Invalid password or code." "Invalid password.")))
+            (-> (response/redirect next-path)
+                (assoc :cookies (session-cookie admin
+                                                (session/issue signing-key (clock))
+                                                (quot session/max-age-ms 1000))))))))))
 
 (defn- log-out
   "Without a valid session there is nothing to protect, so a dashboard that was

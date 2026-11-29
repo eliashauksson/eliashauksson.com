@@ -5,7 +5,8 @@
   the real process environment."
   (:require [clojure.string :as str]
             [eliashauksson.mail :as mail]
-            [eliashauksson.signing :as signing]))
+            [eliashauksson.signing :as signing]
+            [eliashauksson.totp :as totp]))
 
 (def default-port 3000)
 
@@ -68,6 +69,20 @@
                       {})))
     password))
 
+(defn- admin-totp-secret
+  "The one-time code secret. Production requires it to turn the admin on."
+  [env production? password]
+  (let [secret (present env "ADMIN_TOTP_SECRET")]
+    (when (and secret (< (count (totp/decode-base32 secret)) totp/min-key-bytes))
+      (throw (ex-info (str "ADMIN_TOTP_SECRET must be base32 of at least "
+                           totp/min-key-bytes " bytes; make one with `make totp-secret`")
+                      {})))
+    (when (and production? password (not secret))
+      (throw (ex-info (str "ADMIN_TOTP_SECRET is required in production to turn the "
+                           "admin on; make one with `make totp-secret`")
+                      {})))
+    secret))
+
 (defn from-env
   "Builds the config map from a map of environment variable names to values."
   [env]
@@ -77,6 +92,7 @@
      :secret-key (secret-key env production?)
      ;; Unset turns the admin pages off.
      :admin-password (admin-password env production?)
+     :admin-totp-secret (admin-totp-secret env production? (present env "ADMIN_PASSWORD"))
      :mail (mail-settings env)
      ;; Both relative to the working directory unless absolute.
      :content-dir (get env "CONTENT_DIR" "content")
@@ -98,6 +114,9 @@
   (when (short-admin-password? (:admin-password config))
     (warn "ADMIN_PASSWORD is shorter than" min-admin-password-length
           "characters; production would refuse it."))
+  (when (and (:admin-password config) (not (:admin-totp-secret config)))
+    (warn "ADMIN_TOTP_SECRET is not set, so the admin password is the only check;"
+          "production would refuse that."))
   (if (:secret-key config)
     config
     (do (warn "SECRET_KEY is not set; using a temporary one.")

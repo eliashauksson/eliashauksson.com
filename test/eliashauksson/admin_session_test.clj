@@ -4,7 +4,7 @@
             [eliashauksson.admin-session :as session]
             [eliashauksson.form-token :as form-token]))
 
-(def ^:private k (session/signing-key "secret" "password"))
+(def ^:private k (session/signing-key "secret" "password" nil))
 
 (deftest a-new-session-is-valid-until-it-expires
   (let [token (session/issue k 1000)]
@@ -21,8 +21,9 @@
 
 (deftest changing-the-password-or-the-secret-ends-sessions
   (let [token (session/issue k 1000)]
-    (is (false? (session/valid? (session/signing-key "secret" "other") token 1000)))
-    (is (false? (session/valid? (session/signing-key "other" "password") token 1000)))))
+    (is (false? (session/valid? (session/signing-key "secret" "other" nil) token 1000)))
+    (is (false? (session/valid? (session/signing-key "secret" "password" "TOTP") token 1000)))
+    (is (false? (session/valid? (session/signing-key "other" "password" nil) token 1000)))))
 
 (deftest a-contact-form-token-is-not-a-session
   ;; The issue time is far ahead, so only the signature can reject it.

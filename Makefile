@@ -1,6 +1,6 @@
 # Development workflow. `make help` lists targets.
 .DEFAULT_GOAL := help
-.PHONY: help deps repl run watch test test-clj test-cljs lint fmt fmt-check cljs-release build ci hooks clean
+.PHONY: help deps totp-secret repl run watch test test-clj test-cljs lint fmt fmt-check cljs-release build ci hooks clean
 
 SHADOW := npx shadow-cljs
 
@@ -16,6 +16,9 @@ deps: node_modules ## Download Clojure and npm dependencies
 	clojure -P -M:lint
 	clojure -P -M:fmt
 	clojure -P -T:build
+
+totp-secret: ## Print a new ADMIN_TOTP_SECRET for the admin's one-time codes
+	@clojure -M -m eliashauksson.totp
 
 repl: ## Start a Clojure REPL with dev helpers; run (go) to serve on :3000
 	clojure -M:dev
