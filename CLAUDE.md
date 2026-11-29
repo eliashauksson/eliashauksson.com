@@ -21,7 +21,7 @@ Work happens on branch `clojure-rewrite`. Production (eliashauksson.com) still r
 | 7d | Media manager (upload, search, rename, trash, editor image picker) | ✅ done |
 | 8 | Deploy: uberjar + systemd + Nginx on a new Ubuntu 26.04 server, in four parts: | in progress |
 | 8a | Deploy files in `deploy/`, `make` targets, live checks | ✅ done |
-| 8b | Rehearsal on the new server under a temporary name | todo |
+| 8b | Rehearsal on the new server under a temporary name | ✅ done |
 | 8c | Before the switch: dependency check, Flask's content, URL comparison, certificate | todo |
 | 8d | Switch DNS, check live, merge to `master` | todo |
 
@@ -34,11 +34,11 @@ README "Deploying" has the commands. Rules to keep:
 - Server files are changed in `deploy/` and applied with `make server-setup`, not edited on the server. Nginx's body and rate limits sit a little above the app's: change them together. `deploy/check-live.sh` relies on Nginx letting 6 login attempts through at once, so that the sixth tests the app's limit.
 - The app's trash for images moves files between the two writable directories. Under the sandbox they are separate mounts, so such a move must not use `ATOMIC_MOVE`.
 
-**Left for 8b–8d:** rehearse on `new.eliashauksson.com` (contact mail, 5 MB upload, pasted image, trashing an entry and an image, a ~2.8 MB save refused by the app, reboot, rollback); then check dependencies on OSV, take Flask's live content and images from the old server into a directory outside the repo, strip their metadata with `exiftool` (Flask didn't), compare URLs, push that with `REPLACE=1`, and get the real certificate before moving DNS (on the old server, proxy `/.well-known/acme-challenge/` from its 443 block to the new one, with `Host $host`). Then switch the A records only (mail records stay), merge to `master`, and keep Flask a week as the way back.
+**Left for 8c–8d** (the rehearsal ran on `new.eliashauksson.com`): check dependencies on OSV, take Flask's live content and images from the old server into a directory outside the repo, strip their metadata with `exiftool` (Flask didn't), compare URLs, push that with `REPLACE=1`, and get the real certificate before moving DNS (on the old server, proxy `/.well-known/acme-challenge/` from its 443 block to the new one, with `Host $host`). Then switch the A records only (mail records stay), merge to `master`, and keep Flask a week as the way back.
 
 ### Server security checklist
 
-The app relies on these. `deploy/setup.sh`, `site.service` and `nginx/` implement them (`CONTENT_DIR` is `/srv/site/content`, `STATIC_DIR` `/srv/site/static`); keep them true when changing those files. The secrets are filled in by hand. Not yet verified on a real server (step 8b). Local checks of the Nginx configs used Nginx 1.24 on other ports.
+The app relies on these. `deploy/setup.sh`, `site.service` and `nginx/` implement them (`CONTENT_DIR` is `/srv/site/content`, `STATIC_DIR` `/srv/site/static`); keep them true when changing those files. The secrets are filled in by hand. Rehearsed on 2026-11-29 on Ubuntu 26.04.1 with Nginx 1.28.3 and Java 21: `check-live` passed over IPv4 (also after a reboot) and IPv6; rollback, a ~4.5 MB upload, a pasted image and trashing an entry and images worked under the sandbox; contact mail, admin login with a code and the app refusing a ~2.8 MB save were checked by hand. Not every unit and file setting below was inspected one by one.
 
 **User and files**
 - A system user `site` of its own: no login shell, no sudo, not the account used for SSH.
