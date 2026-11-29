@@ -6,7 +6,8 @@
   anything that hasn't been checked, see `image-file`."
   (:require [clojure.java.io :as io]
             [eliashauksson.admin-image :as image]
-            [eliashauksson.entries :as entries])
+            [eliashauksson.entries :as entries]
+            [eliashauksson.image-metadata :as metadata])
   (:import (java.io File IOException)
            (java.nio.file CopyOption FileAlreadyExistsException Files OpenOption
                           StandardOpenOption)
@@ -91,17 +92,19 @@
         false))))
 
 (defn upload!
-  "Saves a new image under `file-name`, or `name-2` and so on if that is taken.
-  Returns the name used, or nil if there is no free one."
+  "Saves a new image under `file-name`, or `name-2` and so on if that is taken,
+  without its metadata: everything saved here is public. Returns the name used,
+  or nil if there is no free one."
   [static-dir section folder file-name content]
   (let [dir (when (image-file static-dir section folder file-name)
-              (image-dir static-dir section folder))]
-    (when-not dir
+              (image-dir static-dir section folder))
+        clean (metadata/strip content)]
+    (when-not (and dir clean)
       (throw (ex-info "Not an allowed image file"
                       {:section section :folder folder :name file-name})))
     (Files/createDirectories (.toPath dir) (into-array FileAttribute []))
     (some (fn [candidate]
-            (when (create-new! (io/file dir candidate) content)
+            (when (create-new! (io/file dir candidate) clean)
               candidate))
           (cons file-name
                 (map #(image/numbered-name file-name %)

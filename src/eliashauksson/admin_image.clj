@@ -3,6 +3,7 @@
   here is pure."
   (:require [clojure.string :as str]
             [eliashauksson.entries :as entries]
+            [eliashauksson.image-metadata :as metadata]
             [eliashauksson.slug :as slug])
   (:import (java.text Normalizer Normalizer$Form)
            (java.util Arrays Locale)))
@@ -150,6 +151,7 @@
    :empty "The file is empty."
    :size "The image is too large."
    :content "The file's content doesn't match its extension."
+   :broken "The image is damaged or incomplete."
    :missing "Image not found."
    :extension "Keep the file extension."
    :same-name "Choose a different filename."
@@ -168,7 +170,8 @@
               (not (valid-name? file-name)) :name
               (zero? (alength ^bytes content)) :empty
               (> (alength ^bytes content) max-upload-bytes) :size
-              (not (type-matches-name? content file-name)) :content)
+              (not (type-matches-name? content file-name)) :content
+              (not (metadata/strip content)) :broken)
             messages)))
 
 (defn rename-error

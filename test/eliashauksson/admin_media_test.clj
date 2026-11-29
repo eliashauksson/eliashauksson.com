@@ -328,3 +328,25 @@
   (binding [*session* nil]
     (is (= 403 (:status (paste "a.png" images/png)))))
   (is (= #{} (images-on-disk))))
+
+(defn- with-comment
+  "The JPEG with a comment segment that names a place."
+  []
+  (let [[start more] (split-at 2 images/jpeg)]
+    (images/content (byte-array start) [0xFF 0xFE 0 7] "HOME!" (byte-array more))))
+
+(deftest uploads-are-saved-without-metadata
+  (upload "a.jpg" (with-comment))
+  (paste {"slug" "x"} "b.jpg" (with-comment))
+  (let [saved (images-on-disk)]
+    (is (= 2 (count saved)))
+    (doseq [path saved]
+      (is (= (seq images/jpeg)
+             (seq (java.nio.file.Files/readAllBytes (.toPath (io/file *static* path)))))
+          path))))
+
+(deftest a-damaged-image-is-refused
+  (let [half (byte-array (take 40 images/jpeg))]
+    (is (shows? (upload "a.jpg" half) (:broken image/messages)))
+    (is (= 400 (:status (paste "a.jpg" half))))
+    (is (= #{} (images-on-disk)))))
