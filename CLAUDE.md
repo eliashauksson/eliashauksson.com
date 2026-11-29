@@ -4,7 +4,7 @@ Personal website of Elías Hauksson, electrical engineering student. Being rewri
 
 ## Migration status
 
-Work happens on branch `clojure-rewrite`. Production (eliashauksson.com) still runs the old Flask app from `master` until the rewrite reaches parity; the old code is readable with `git show master:<path>` (e.g. `master:app/routes.py`, `master:static/html/contact.html`).
+Work happens on branch `clojure-rewrite`. Production (eliashauksson.com) has run this branch since 2026-11-29; the old Flask server no longer exists. `master` still holds the Flask code until the merge; it is readable with `git show master:<path>` (e.g. `master:app/routes.py`, `master:static/html/contact.html`).
 
 | # | Step | Status |
 |---|---|---|
@@ -22,8 +22,8 @@ Work happens on branch `clojure-rewrite`. Production (eliashauksson.com) still r
 | 8 | Deploy: uberjar + systemd + Nginx on a new Ubuntu 26.04 server, in four parts: | in progress |
 | 8a | Deploy files in `deploy/`, `make` targets, live checks | ✅ done |
 | 8b | Rehearsal on the new server under a temporary name | ✅ done |
-| 8c | Before the switch: dependency check, Flask's content, URL comparison, certificate | todo |
-| 8d | Switch DNS, check live, merge to `master` | todo |
+| 8c | Before the switch: dependency check, certificate (Flask's content and URL comparison dropped) | ✅ done |
+| 8d | Switch DNS, check live, merge to `master` | DNS and checks done, merge todo |
 
 ### Deploying (step 8)
 
@@ -34,11 +34,15 @@ README "Deploying" has the commands. Rules to keep:
 - Server files are changed in `deploy/` and applied with `make server-setup`, not edited on the server. Nginx's body and rate limits sit a little above the app's: change them together. `deploy/check-live.sh` relies on Nginx letting 6 login attempts through at once, so that the sixth tests the app's limit.
 - The app's trash for images moves files between the two writable directories. Under the sandbox they are separate mounts, so such a move must not use `ATOMIC_MOVE`.
 
-**Left for 8c–8d** (the rehearsal ran on `new.eliashauksson.com`): check dependencies on OSV, take Flask's live content and images from the old server into a directory outside the repo, strip their metadata with `exiftool` (Flask didn't), compare URLs, push that with `REPLACE=1`, and get the real certificate before moving DNS (on the old server, proxy `/.well-known/acme-challenge/` from its 443 block to the new one, with `Host $host`). Then switch the A records only (mail records stay), merge to `master`, and keep Flask a week as the way back.
+**Left for 8d:** merge to `master`; until then deploy with `BRANCH_OK=1`.
+
+**How the switch went:** the old server was gone before it, so none of Flask's live content was taken over and there was nothing to compare URLs with or keep as a way back. The server was filled from this branch's `content/` and `static/img/`. The Dynamo Buffer project and logbook entry, which are only in `master`, were deliberately not restored.
+
+**Dev tool advisories (OSV, 2026-11-29, not fixed):** none in the runtime tree, but some in test, lint, build, npm and shadow-cljs dependencies, most of them in shadow-cljs's Undertow (its dev server). Whether `make watch` is reachable from the network hasn't been checked.
 
 ### Server security checklist
 
-The app relies on these. `deploy/setup.sh`, `site.service` and `nginx/` implement them (`CONTENT_DIR` is `/srv/site/content`, `STATIC_DIR` `/srv/site/static`); keep them true when changing those files. The secrets are filled in by hand. Rehearsed on 2026-11-29 on Ubuntu 26.04.1 with Nginx 1.28.3 and Java 21: `check-live` passed over IPv4 (also after a reboot) and IPv6; rollback, a ~4.5 MB upload, a pasted image and trashing an entry and images worked under the sandbox; contact mail, admin login with a code and the app refusing a ~2.8 MB save were checked by hand. Not every unit and file setting below was inspected one by one.
+The app relies on these. `deploy/setup.sh`, `site.service` and `nginx/` implement them (`CONTENT_DIR` is `/srv/site/content`, `STATIC_DIR` `/srv/site/static`); keep them true when changing those files. The secrets are filled in by hand. Rehearsed on 2026-11-29 on Ubuntu 26.04.1 with Nginx 1.28.3 and Java 21: `check-live` passed over IPv4 (also after a reboot) and IPv6; rollback, a ~4.5 MB upload, a pasted image and trashing an entry and images worked under the sandbox; contact mail, admin login with a code and the app refusing a ~2.8 MB save were checked by hand. The IPv6 run was under the temporary name; on the real names `check-live` has run over IPv4 only. Not every unit and file setting below was inspected one by one.
 
 **User and files**
 - A system user `site` of its own: no login shell, no sudo, not the account used for SSH.
