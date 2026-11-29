@@ -95,3 +95,14 @@
 (deftest passes-through-nil-responses
   (let [handler (middleware/wrap-security-headers (constantly nil) {})]
     (is (nil? (handler {})))))
+
+(deftest a-body-that-cant-be-read-is-a-quiet-400
+  (let [log (java.io.StringWriter.)
+        cut-off (proxy [java.io.InputStream] []
+                  (read
+                    ([] (throw (java.io.EOFException. "Early EOF")))
+                    ([_ _ _] (throw (java.io.EOFException. "Early EOF")))))
+        handler (middleware/wrap-max-body (fn [_] (throw (AssertionError. "reached"))) 100)]
+    (binding [*err* log]
+      (is (= 400 (:status (handler {:headers {} :body cut-off})))))
+    (is (= "" (str log)))))

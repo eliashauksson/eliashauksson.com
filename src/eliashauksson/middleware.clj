@@ -63,18 +63,33 @@
    :headers {"Content-Type" "text/plain; charset=utf-8"}
    :body "413 Content Too Large"})
 
+(def ^:private broken-body-response
+  {:status 400
+   :headers {"Content-Type" "text/plain; charset=utf-8"}
+   :body "400 Bad Request"})
+
+(defn- read-up-to
+  "At most `n` bytes of `body`, or `::broken` if it is malformed or cut off.
+  That is the client's doing, which anyone can repeat, so it isn't logged."
+  [^java.io.InputStream body n]
+  (try
+    (.readNBytes body n)
+    (catch java.io.IOException _ ::broken)))
+
 (defn wrap-max-body
-  "Answers 413 to a request body over `limit` bytes. It reads the body itself,
-  because a chunked request doesn't announce its length."
+  "Answers 413 to a request body over `limit` bytes, and 400 to one that can't
+  be read. It reads the body itself, because a chunked request doesn't announce
+  its length."
   [handler limit]
-  (fn [{:keys [headers ^java.io.InputStream body] :as request}]
+  (fn [{:keys [headers body] :as request}]
     (if (some-> (get headers "content-length") parse-long (> limit))
       too-large-response
-      (let [content (some-> body (.readNBytes (inc limit)))]
-        (if (and content (> (alength content) limit))
-          too-large-response
-          (handler (cond-> request
-                     content (assoc :body (java.io.ByteArrayInputStream. content)))))))))
+      (let [content (some-> body (read-up-to (inc limit)))]
+        (cond
+          (= ::broken content) broken-body-response
+          (and content (> (alength ^bytes content) limit)) too-large-response
+          :else (handler (cond-> request
+                           content (assoc :body (java.io.ByteArrayInputStream. content)))))))))
 
 (defn- log-failure [{:keys [request-method uri]} error]
   (binding [*out* *err*]

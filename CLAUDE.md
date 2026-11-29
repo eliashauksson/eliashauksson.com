@@ -62,7 +62,7 @@ src/eliashauksson/
   frontmatter.clj   splits a content file into metadata and Markdown body
   markdown.cljc     Markdown → Hiccup data, shared by server and browser
   slug.cljc         title → slug for new entries, shared by server and browser
-  middleware.clj    security headers (CSP, nosniff, X-Frame-Options, HSTS in prod), exception catching, body size limit
+  middleware.clj    security headers (CSP, nosniff, X-Frame-Options, HSTS in prod), exception catching, body size limit and broken bodies
   contact.clj       contact form validation (pure) and the spam log line
   contact_handler.clj  contact requests: rate limits, used tokens, sending, logging
   spam.clj          honeypot, length, repetition, entropy, disposable domain checks
@@ -219,7 +219,7 @@ Personal overrides go in `.claude/settings.local.json` (gitignored).
 - There is deliberately no global limit on password guesses (it would let anyone lock the admin out); the 24-character minimum is what stops guessing spread over many addresses. Failed logins log `admin login ip=… reason=…` to stderr, never the password.
 - Rate limits count IPv4 addresses and IPv6 /64 blocks, using only the last `X-Forwarded-For` entry (trusted because Jetty listens on localhost behind Nginx). At most 10 000 clients are tracked; beyond that the longest-quiet one is forgotten, so that a flood of addresses can't shut others (or the admin) out. Used contact tokens need no cap of their own: only those within the global send limit are kept. The global cap protects the mailbox and SMTP account, at the price that a flood can block real messages for a while.
 - Blocked submissions log one tab-separated `spam ip=… reason=… email=…` line to stderr (journald). Repeated rate limit, global cap and cross-site rejections are not logged every time.
-- POST handlers read only `:form-params` (never query parameters), accept only single string values and sit behind `middleware/wrap-max-body`.
+- POST handlers read only `:form-params` (never query parameters), accept only single string values and sit behind `middleware/wrap-max-body`, which answers a malformed or cut-off body with an unlogged 400 (anyone can send one, so it must not fill the log).
 - Every response gets security headers via `middleware/wrap-security-headers` (handler-set headers win): `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, same-origin `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy`, HSTS in production. CSP: `default-src 'self'`, `script-src 'self'`, `style-src 'self'` (no inline scripts or style attributes; scripts may still set styles through the DOM), `form-action 'self'`, `frame-ancestors 'none'`. Jetty sends no `Server` header.
 - The CSP is data (`middleware/csp-directives`); variants override single directives instead of appending (browsers ignore repeated directives). The REPL dev server (`user/go` sets `:dev? true`) gets `'unsafe-eval'`, inline styles and a websocket to `localhost:9630` for shadow-cljs hot reload. `:dev?` never comes from env vars, so `java -jar` and tests always use the strict policy.
 - Hiccup 2 escapes all strings; only use `hiccup2.core/raw` for HTML that is already sanitised. Translations and Markdown contain no HTML (line breaks in `about_intro` are `\n`).
