@@ -40,7 +40,7 @@ README "Deploying" has the commands. Rules to keep:
 
 ### Server security checklist
 
-The app relies on these. `deploy/setup.sh`, `site.service` and `nginx/` implement them (`CONTENT_DIR` is `/srv/site/content`, `STATIC_DIR` `/srv/site/static`); keep them true when changing those files. The secrets are filled in by hand. Rehearsed on 2026-11-29 on Ubuntu 26.04.1 with Nginx 1.28.3 and Java 21: `check-live` passed over IPv4 (also after a reboot) and IPv6; rollback, a ~4.5 MB upload, a pasted image and trashing an entry and images worked under the sandbox; contact mail, admin login with a code and the app refusing a ~2.8 MB save were checked by hand. The IPv6 run was under the temporary name; on the real names `check-live` has run over IPv4 only. Not every unit and file setting below was inspected one by one.
+The app relies on these. `deploy/setup.sh`, `site.service` and `nginx/` implement them (`CONTENT_DIR` is `/srv/site/content`, `STATIC_DIR` `/srv/site/static`); keep them true when changing those files. The secrets are filled in by hand. Rehearsed on 2026-11-29 on Ubuntu 26.04.1 with Nginx 1.28.3 and Java 21: `check-live` passed over IPv4 (also after a reboot) and IPv6; rollback, a ~4.5 MB upload, a pasted image and trashing an entry and images worked under the sandbox; contact mail, admin login with a code and the app refusing a ~2.8 MB save were checked by hand. The IPv6 run was under the temporary name; after the switch `check-live` passed on `eliashauksson.com` over IPv4 and IPv6. Not every unit and file setting below was inspected one by one.
 
 **User and files**
 - A system user `site` of its own: no login shell, no sudo, not the account used for SSH.
