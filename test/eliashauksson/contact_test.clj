@@ -1,7 +1,8 @@
 (ns eliashauksson.contact-test
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is]]
-            [eliashauksson.contact :as contact]))
+            [eliashauksson.contact :as contact]
+            [eliashauksson.spam :as spam]))
 
 (def ^:private params
   {"name" "Ada" "email" "ada@example.com" "message" "Hello there, nice site!"})
@@ -72,3 +73,26 @@
         (contact/spam-log-line "203.0.113.1" :x value)
         (is (< (/ (- (System/nanoTime) start) 1e6) 1000)
             (str field " " (subs value 0 10)))))))
+
+(deftest hostile-input-of-allowed-length-is-judged-quickly
+  ;; Longer input is refused for its length. These get as far as the content
+  ;; checks, which the reasons below show (nil: through all of them, as
+  ;; whitespace doesn't count towards entropy).
+  (let [fill (fn [s n] (apply str (take n (cycle s))))
+        longest spam/max-message-length]
+    (doseq [[changes reason]
+            [[{"message" (fill "a" longest)} :repeated_characters]
+             [{"message" (fill "aaaaab" longest)} :low_entropy]
+             [{"message" (fill "ab" longest)} :low_entropy]
+             [{"message" (str "x" (fill " " (- longest 2)) "x")} nil]
+             [{"message" (fill "\ud83d\ude00" (* 2 longest))} :repeated_characters]
+             [{"message" (fill "abcdefgh " longest)
+               "email" (str "a@" (fill "b." 240) "mailinator.com")}
+              :invalid_email_length]
+             [{"message" (fill "abcdefgh " longest)
+               "email" (str "a@" (fill "b." 200) "mailinator.com")}
+              :disposable_email]]]
+      (let [start (System/nanoTime)
+            result (contact/check (merge params changes) 0 10000)]
+        (is (< (/ (- (System/nanoTime) start) 1e6) 1000) (str reason))
+        (is (= reason (:spam-reason result)) (pr-str (subs (get changes "message") 0 10)))))))
