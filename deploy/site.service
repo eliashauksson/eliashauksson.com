@@ -1,0 +1,50 @@
+# Installed by deploy/setup.sh. Edit it in the repo, not on the server.
+[Unit]
+Description=eliashauksson.com
+After=network.target
+# Keep restarting: after a flood the site should come back by itself.
+StartLimitIntervalSec=0
+
+[Service]
+User=site
+Group=site
+WorkingDirectory=/srv/site
+Environment=CONTENT_DIR=/srv/site/content STATIC_DIR=/srv/site/static PORT=3000
+# Secrets and APP_ENV=production. Only root can read it.
+EnvironmentFile=/etc/site/site.env
+ExecStart=/usr/bin/java -Xmx384m -XX:+ExitOnOutOfMemoryError -jar /opt/site/site.jar
+# 143 is how Java exits when systemd stops it.
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=5
+# New images must be readable by Nginx.
+UMask=0022
+
+# Well above the heap, which leaves room for the JVM itself.
+MemoryMax=768M
+# Jetty uses up to 200 threads, plus the JVM's own. Running into this limit
+# looks like running out of memory to Java, which then exits.
+TasksMax=512
+
+# Sandbox. No MemoryDenyWriteExecute: the JVM compiles code at runtime.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/site/content /srv/site/static/img
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

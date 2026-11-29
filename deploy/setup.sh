@@ -1,180 +1,216 @@
 #!/usr/bin/env bash
-# Setup script for hosting this Flask site on Ubuntu with systemd + Nginx.
-# Usage: run from the project root (the directory containing main.py)
-#   sudo bash deploy/setup.sh --domain example.com [--no-nginx]
-# The script will:
-#   - Install required packages
-#   - Create a Python virtualenv in .venv and install requirements
-#   - Create a systemd service to run Gunicorn on 127.0.0.1:8000
-#   - Optionally configure Nginx to reverse-proxy to Gunicorn
-#   - Create an environment file at /etc/eliashaukssoncom.env (if it doesn't exist)
+# Sets up an Ubuntu server for the site. Safe to run again: it updates what the
+# repo owns and never touches content, images or an existing env file.
+#
+# Run from your machine with `make server-setup`, or on the server:
+#   sudo bash setup.sh --domains "example.com www.example.com" [--cert-name example.com]
+# The certificate name defaults to the first domain.
 
 set -euo pipefail
 
-APP_NAME="eliashaukssoncom"
-SERVICE_NAME="$APP_NAME.service"
-ENV_FILE="/etc/${APP_NAME}.env"
-PORT="8000"
-DOMAIN=""
-SETUP_NGINX=1
+SOURCE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+JAVA_PACKAGE=openjdk-21-jre-headless
+ENV_FILE=/etc/site/site.env
+ACME_ROOT=/var/www/letsencrypt
 
-# Parse args
+die() {
+  echo "Error: $*" >&2
+  exit 1
+}
+
+section() {
+  printf '\n== %s ==\n' "$1"
+}
+
+domains=""
+cert_name=""
 while [[ $# -gt 0 ]]; do
   case $1 in
-    --domain)
-      DOMAIN="$2"; shift 2;;
-    --no-nginx)
-      SETUP_NGINX=0; shift;;
-    *)
-      echo "Unknown argument: $1" >&2; exit 1;;
+    --domains) domains="${2:-}"; shift 2 ;;
+    --cert-name) cert_name="${2:-}"; shift 2 ;;
+    *) die "unknown argument: $1" ;;
   esac
 done
 
-PROJECT_DIR="$(pwd)"
-if [[ ! -f "$PROJECT_DIR/main.py" ]]; then
-  echo "Error: run this script from the project root (main.py not found)." >&2
-  exit 1
+# --- Checks, all before anything is changed ---------------------------------
+
+[[ $EUID -eq 0 ]] || die "run with sudo"
+
+read -r -a domain_list <<<"$domains"
+[[ ${#domain_list[@]} -gt 0 ]] || die 'name the host names: --domains "example.com www.example.com"'
+cert_name="${cert_name:-${domain_list[0]}}"
+# They end up in the Nginx config.
+for name in "${domain_list[@]}" "$cert_name"; do
+  [[ $name =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]] || die "not a host name: $name"
+done
+
+# This script turns off root and password logins over SSH. Make sure that
+# can't lock you out.
+admin_user="${SUDO_USER:-}"
+[[ -n $admin_user && $admin_user != root ]] ||
+  die "run with sudo from your own user, not as root: root SSH logins get turned off"
+admin_home="$(getent passwd "$admin_user" | cut -d: -f6)"
+[[ -s $admin_home/.ssh/authorized_keys ]] ||
+  die "$admin_user has no SSH key in $admin_home/.ssh/authorized_keys; add one first, password logins get turned off"
+
+# --- Packages ----------------------------------------------------------------
+
+section "Packages"
+apt-get update
+apt-cache show "$JAVA_PACKAGE" >/dev/null 2>&1 ||
+  die "$JAVA_PACKAGE isn't available here; set JAVA_PACKAGE in setup.sh to a newer one, such as openjdk-25-jre-headless"
+DEBIAN_FRONTEND=noninteractive apt-get install -y \
+  "$JAVA_PACKAGE" nginx certbot ufw unattended-upgrades needrestart curl openssl openssh-server rsync
+
+# --- User and directories ----------------------------------------------------
+
+section "User and directories"
+if ! id site >/dev/null 2>&1; then
+  useradd --system --user-group --no-create-home --home-dir /nonexistent \
+    --shell /usr/sbin/nologin site
 fi
+# Read access to the content, for `make pull-content`. Takes effect at the next
+# login.
+usermod --append --groups site "$admin_user"
 
-# Ensure we're root for system changes
-if [[ $EUID -ne 0 ]]; then
-  echo "This script must be run as root. Use: sudo bash deploy/setup.sh --domain yourdomain" >&2
-  exit 1
+install -d -o root -g root -m 755 /opt/site /opt/site/releases /srv/site /srv/site/static "$ACME_ROOT"
+# The only two directories the app writes. Drafts live in content/, so other
+# users can't read it; Nginx reads static/img/.
+install -d -o site -g site -m 750 /srv/site/content
+install -d -o site -g site -m 755 /srv/site/static/img
+
+# --- Secrets -----------------------------------------------------------------
+
+section "Environment file"
+install -d -o root -g root -m 755 /etc/site
+if [[ -e $ENV_FILE ]]; then
+  echo "Keeping $ENV_FILE"
+else
+  secret="$(openssl rand -hex 32)"
+  (
+    umask 077
+    # Through stdin, so the secret never shows in the process list.
+    while IFS= read -r line; do
+      [[ $line == SECRET_KEY= ]] && line="SECRET_KEY=$secret"
+      printf '%s\n' "$line"
+    done <"$SOURCE_DIR/site.env.example" >"$ENV_FILE"
+  )
+  echo "Created $ENV_FILE. Fill in the admin and mail settings."
 fi
+chown root:root "$ENV_FILE"
+chmod 600 "$ENV_FILE"
 
-# Detect primary user to own files and run the service (default to current sudo user)
-RUN_USER="${SUDO_USER:-$(logname 2>/dev/null || echo ubuntu)}"
-RUN_GROUP="${RUN_USER}"
+# --- Service -----------------------------------------------------------------
 
-# 1) Install dependencies
-apt-get update -y
-apt-get install -y python3-venv python3-pip
-if [[ "$SETUP_NGINX" -eq 1 ]]; then
-  apt-get install -y nginx
-fi
-
-# 2) Python virtualenv and packages
-sudo -u "$RUN_USER" bash -c "cd '$PROJECT_DIR' && python3 -m venv .venv && . .venv/bin/activate && pip install --upgrade pip && pip install -r requirements.txt"
-
-# 3) Environment file (create if missing)
-if [[ ! -f "$ENV_FILE" ]]; then
-  GENERATED_SECRET_KEY="$(python3 -c "import secrets; print(secrets.token_urlsafe(32))")"
-  cat >/tmp/${APP_NAME}.env <<'EOF'
-# Environment variables for the website service
-# Flask environment
-FLASK_ENV=production
-PYTHONUNBUFFERED=1
-EOF
-  cat >>/tmp/${APP_NAME}.env <<EOF
-SECRET_KEY=${GENERATED_SECRET_KEY}
-EOF
-  cat >>/tmp/${APP_NAME}.env <<'EOF'
-# Set this to enable /admin. Use a long random password, ideally 24+ chars.
-#ADMIN_PASSWORD=
-
-# Mail settings (fill in to enable contact form)
-# Proton SMTP submission: generate a token in Proton Mail settings.
-MAIL_SERVER=smtp.protonmail.ch
-MAIL_PORT=587
-#MAIL_USERNAME=contact@eliashauksson.com
-#MAIL_PASSWORD=your_password
-MAIL_USE_TLS=1
-MAIL_USE_SSL=0
-#MAIL_DEFAULT_SENDER=contact@eliashauksson.com
-#MAIL_RECIPIENT=contact@eliashauksson.com
-EOF
-  mv /tmp/${APP_NAME}.env "$ENV_FILE"
-  chown root:root "$ENV_FILE"
-  chmod 600 "$ENV_FILE"
-  echo "Created env file at $ENV_FILE. Review and edit it to configure email."
-fi
-
-# 4) systemd service
-SERVICE_PATH="/etc/systemd/system/${SERVICE_NAME}"
-cat >"$SERVICE_PATH" <<EOF
-[Unit]
-Description=Gunicorn instance to serve ${APP_NAME}
-After=network.target
-StartLimitIntervalSec=500
-StartLimitBurst=5
-
-[Service]
-Type=simple
-User=${RUN_USER}
-Group=${RUN_GROUP}
-WorkingDirectory=${PROJECT_DIR}
-EnvironmentFile=${ENV_FILE}
-ExecStart=${PROJECT_DIR}/.venv/bin/gunicorn -w 2 -b 127.0.0.1:${PORT} main:app
-Restart=on-failure
-RestartSec=5
-
-[Install]
-WantedBy=multi-user.target
-EOF
-
+section "Service"
+install -o root -g root -m 644 "$SOURCE_DIR/site.service" /etc/systemd/system/site.service
+install -o root -g root -m 755 "$SOURCE_DIR/install-release.sh" /usr/local/sbin/site-install-release
+install -o root -g root -m 755 "$SOURCE_DIR/import-content.sh" /usr/local/sbin/site-import-content
 systemctl daemon-reload
-systemctl enable "$SERVICE_NAME"
-systemctl restart "$SERVICE_NAME"
-
-# 5) Nginx reverse proxy
-if [[ "$SETUP_NGINX" -eq 1 ]]; then
-  if [[ -z "$DOMAIN" ]]; then
-    echo "No domain provided. You can pass --domain example.com to set server_name. Using _ as default."
-    DOMAIN="_"
-  fi
-  SERVER_NAMES="$DOMAIN"
-  if [[ "$DOMAIN" != "_" && "$DOMAIN" != www.* ]]; then
-    SERVER_NAMES="$DOMAIN www.$DOMAIN"
-  fi
-  NGINX_SITE_PATH="/etc/nginx/sites-available/${APP_NAME}.conf"
-  cat >"$NGINX_SITE_PATH" <<EOF
-server {
-    listen 80;
-    server_name ${SERVER_NAMES};
-
-    # Max upload size (if needed for forms)
-    client_max_body_size 10M;
-
-    location ^~ /static/html/ {
-        return 404;
-    }
-
-    location /static/ {
-        alias ${PROJECT_DIR}/static/;
-        expires 30d;
-        add_header Cache-Control "public";
-    }
-
-    location / {
-        proxy_pass http://127.0.0.1:${PORT};
-        proxy_set_header Host               \$host;
-        proxy_set_header X-Real-IP          \$remote_addr;
-        proxy_set_header X-Forwarded-For    \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto  \$scheme;
-        proxy_redirect off;
-    }
-}
-EOF
-  ln -sf "$NGINX_SITE_PATH" "/etc/nginx/sites-enabled/${APP_NAME}.conf"
-  # Disable default site if exists
-  if [[ -f /etc/nginx/sites-enabled/default ]]; then
-    rm -f /etc/nginx/sites-enabled/default
-  fi
-  nginx -t && systemctl reload nginx
+systemctl enable site.service
+if [[ -e /opt/site/site.jar ]]; then
+  systemctl restart site.service
+else
+  echo "No release yet; \`make deploy\` starts the service."
 fi
 
-# 6) Final status
-systemctl --no-pager --full status "$SERVICE_NAME" || true
+# --- Nginx -------------------------------------------------------------------
 
-cat <<MSG
+section "Nginx"
 
-Setup complete.
-- Service: systemctl status ${SERVICE_NAME}
-- Logs:    journalctl -u ${SERVICE_NAME} -f
-- Env:     ${ENV_FILE} (edit to configure email delivery)
-- App dir: ${PROJECT_DIR}
-- Nginx:   ${SETUP_NGINX:+enabled at /etc/nginx/sites-available/${APP_NAME}.conf}
+# Fills in the host names and installs a site config.
+render() {
+  sed -e "s/@SERVER_NAMES@/${domain_list[*]}/g" -e "s/@CERT_NAME@/$cert_name/g" \
+    "$SOURCE_DIR/nginx/$1" >"/etc/nginx/conf.d/$2"
+  chmod 644 "/etc/nginx/conf.d/$2"
+}
 
-If you set a domain with DNS pointing to this server, you can now access: http://${DOMAIN}/
-Consider enabling HTTPS with Certbot: sudo apt-get install -y certbot python3-certbot-nginx && sudo certbot --nginx -d ${DOMAIN}
-MSG
+install -o root -g root -m 644 "$SOURCE_DIR/nginx/limits.conf" /etc/nginx/conf.d/site-limits.conf
+install -o root -g root -m 644 "$SOURCE_DIR/nginx/default.conf" /etc/nginx/conf.d/site-default.conf
+install -d -o root -g root -m 755 /etc/nginx/snippets
+install -o root -g root -m 644 "$SOURCE_DIR/nginx/proxy.conf" /etc/nginx/snippets/site-proxy.conf
+rm -f /etc/nginx/sites-enabled/default
+render http-site.conf site-http.conf
+
+have_cert=0
+if [[ -e /etc/letsencrypt/live/$cert_name/fullchain.pem ]]; then
+  have_cert=1
+  render https-site.conf site-https.conf
+else
+  rm -f /etc/nginx/conf.d/site-https.conf
+fi
+
+install -d -o root -g root -m 755 /etc/letsencrypt/renewal-hooks/deploy
+printf '#!/bin/sh\nsystemctl reload nginx\n' >/etc/letsencrypt/renewal-hooks/deploy/reload-nginx
+chmod 755 /etc/letsencrypt/renewal-hooks/deploy/reload-nginx
+
+nginx -t
+systemctl enable nginx
+systemctl reload-or-restart nginx
+
+# --- Firewall and SSH --------------------------------------------------------
+
+section "Firewall"
+# Where sshd really listens, so another port isn't shut out.
+mkdir -p /run/sshd
+ssh_ports="$(sshd -T | awk '$1 == "port" {print $2}')"
+[[ -n $ssh_ports ]] || die "can't tell which port SSH listens on"
+ufw default deny incoming
+ufw default allow outgoing
+for port in $ssh_ports; do
+  ufw allow "$port/tcp"
+done
+ufw allow 80/tcp
+ufw allow 443/tcp
+ufw --force enable
+ufw status verbose
+
+section "SSH"
+# sshd uses the first value it reads, so this must sort before other drop-ins
+# such as cloud-init's.
+cat >/etc/ssh/sshd_config.d/10-site.conf <<'SSHD'
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+SSHD
+sshd -t
+for setting in "passwordauthentication no" "kbdinteractiveauthentication no" "permitrootlogin no"; do
+  sshd -T | grep -qx "$setting" || die "SSH still doesn't have '$setting'; check /etc/ssh"
+done
+systemctl try-reload-or-restart ssh
+echo "Keys only, no root login. Check that you can log in from a second terminal before closing this one."
+
+# --- Updates and clock -------------------------------------------------------
+
+section "Automatic updates"
+cat >/etc/apt/apt.conf.d/20auto-upgrades <<'APT'
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+APT
+# Restart services after library updates, or the running Java and Nginx would
+# keep the old, flawed code.
+install -d -o root -g root -m 755 /etc/needrestart/conf.d
+# shellcheck disable=SC2016 # Perl, not shell.
+echo '$nrconf{restart} = "a";' >/etc/needrestart/conf.d/50-site.conf
+systemctl enable --now unattended-upgrades
+
+section "Clock"
+timedatectl set-ntp true || true
+if [[ "$(timedatectl show -p NTPSynchronized --value)" == yes ]]; then
+  echo "The clock is synced."
+else
+  echo "WARNING: the clock isn't synced (yet). One-time codes are refused if it is off: check \`timedatectl\`."
+fi
+
+# --- What's left -------------------------------------------------------------
+
+section "Done"
+if [[ $have_cert -eq 0 ]]; then
+  printf 'No certificate named %s yet, so the site is not served over HTTPS.\n' "$cert_name"
+  printf 'With DNS pointing here, get one and then run this setup again:\n\n'
+  printf '  sudo certbot certonly --webroot -w %s --cert-name %s' "$ACME_ROOT" "$cert_name"
+  printf ' -d %s' "${domain_list[@]}"
+  printf '\n\n'
+fi
+echo "Secrets: sudo nano $ENV_FILE (then: sudo systemctl restart site)"
+echo "Logs:    sudo journalctl -u site -f"

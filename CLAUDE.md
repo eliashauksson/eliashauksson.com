@@ -19,15 +19,26 @@ Work happens on branch `clojure-rewrite`. Production (eliashauksson.com) still r
 | 7b | Admin editor without JavaScript (list, create, edit, preview, delete) | ✅ done |
 | 7c | Live Markdown preview in cljs | ✅ done |
 | 7d | Media manager (upload, search, rename, trash, editor image picker) | ✅ done |
-| 8 | Deploy: uberjar + systemd + Nginx, rewrite `deploy/`, switch production, merge to `master` | todo |
+| 8 | Deploy: uberjar + systemd + Nginx on a new Ubuntu 26.04 server, in four parts: | in progress |
+| 8a | Deploy files in `deploy/`, `make` targets, live checks | ✅ done |
+| 8b | Rehearsal on the new server under a temporary name | todo |
+| 8c | Before the switch: dependency check, Flask's content, URL comparison, certificate | todo |
+| 8d | Switch DNS, check live, merge to `master` | todo |
 
-Not yet ported but still in the repo: `deploy/` (still the Python deploy scripts).
+### Deploying (step 8)
 
-For step 8: images in `static/img/` are outside the jar, so Nginx serves `/static/img/` from `STATIC_DIR/img/` and passes the rest of `/static/` to the app's assets. `content/` and `static/` must be deployed next to the jar (or pointed at with `CONTENT_DIR`/`STATIC_DIR`). A deploy must not overwrite or delete entries or images changed on the server.
+README "Deploying" has the commands. Rules to keep:
+- **The server's content and images are the real copy.** They are edited in the admin, live in `/srv/site`, and a deploy never touches them. `make push-content` is only for the first fill and refuses to overwrite (`REPLACE=1` moves the old data to `/srv/site-old-<stamp>/`). `content/` and `static/img/` in the repo are for development and that first fill. `make pull-content` is the backup; it writes outside the repo, which must never get drafts or images written on the server.
+- The jar is built and tested on the developer's machine (`make deploy`, from a clean `master`; `BRANCH_OK=1` for the rehearsal). The server has Java, Nginx and certbot, no build tools. A release that doesn't answer `/health` is rolled back.
+- Nginx serves `/static/img/` from `/srv/site/static/img/` and passes everything else to the app, so nothing in the jar may live under `resources/public/img/` (a test checks it; the home hero is in `public/images/`).
+- Server files are changed in `deploy/` and applied with `make server-setup`, not edited on the server. Nginx's body and rate limits sit a little above the app's: change them together. `deploy/check-live.sh` relies on Nginx letting 6 login attempts through at once, so that the sixth tests the app's limit.
+- The app's trash for images moves files between the two writable directories. Under the sandbox they are separate mounts, so such a move must not use `ATOMIC_MOVE`.
 
-### Server security checklist (step 8 implements and verifies this)
+**Left for 8b–8d:** rehearse on `new.eliashauksson.com` (contact mail, 5 MB upload, pasted image, trashing an entry and an image, a ~2.8 MB save refused by the app, reboot, rollback); then check dependencies on OSV, take Flask's live content and images from the old server into a directory outside the repo, strip their metadata with `exiftool` (Flask didn't), compare URLs, push that with `REPLACE=1`, and get the real certificate before moving DNS (on the old server, proxy `/.well-known/acme-challenge/` from its 443 block to the new one, with `Host $host`). Then switch the A records only (mail records stay), merge to `master`, and keep Flask a week as the way back.
 
-The app relies on these; none of it is done yet. The old Flask `deploy/` must not be reused (it runs the service as the sudo user from a directory that user can write, and its Nginx serves the whole `static/`); delete it in step 8.
+### Server security checklist
+
+The app relies on these. `deploy/setup.sh`, `site.service` and `nginx/` implement them (`CONTENT_DIR` is `/srv/site/content`, `STATIC_DIR` `/srv/site/static`); keep them true when changing those files. The secrets are filled in by hand. Not yet verified on a real server (step 8b). Local checks of the Nginx configs used Nginx 1.24 on other ports.
 
 **User and files**
 - A system user `site` of its own: no login shell, no sudo, not the account used for SSH.
@@ -81,6 +92,14 @@ Toolchain: Clojure CLI 1.12, Java 21, Node ≥18.
 deps.edn            Clojure deps + aliases (:dev :run :test :lint :fmt :build)
 shadow-cljs.edn     CLJS builds: :app (public script), :admin (editor script), :test (node tests)
 build.clj           uberjar build
+deploy/             server setup and releases (run on the server, except check-live.sh)
+  setup.sh          user, directories, env file, service, Nginx, firewall, SSH, updates; safe to rerun
+  site.service      sandboxed systemd unit
+  site.env.example  production variables, for /etc/site/site.env
+  nginx/            limits (http level), default server, port 80, HTTPS site, proxy snippet
+  install-release.sh  installs a jar, rolls back if /health fails (`site-install-release`)
+  import-content.sh   first fill of content and images (`site-import-content`)
+  check-live.sh     checks a running server from outside
 tests.edn           kaocha config
 Makefile            all workflow commands
 src/eliashauksson/
@@ -143,7 +162,7 @@ static/img/         content images, read from disk, served at /static/img/
 dev/user.clj        REPL helpers: (go), (halt)
 resources/translations/  UI strings (en.json, de.json); on the classpath, not served
 resources/content/<lang>/  page text in Markdown (about.md); on the classpath, not served
-resources/public/   static assets, served at /static/* (js/ is build output, gitignored)
+resources/public/   static assets, served at /static/* (css/, images/; js/ is build output, gitignored)
 scripts/pre-commit  git hook (fmt-check + lint), installed by `make hooks`
 .github/workflows/ci.yml  runs `make ci` on every push/PR
 ```
@@ -158,10 +177,11 @@ make repl        # REPL; then (go) → http://127.0.0.1:3000, code reloads on re
 make watch       # rebuild CLJS on change (second terminal)
 make run         # release CLJS + run server
 make test        # all tests (test-clj + test-cljs); `make test-clj ARGS=--watch`
-make lint        # clj-kondo
+make lint        # clj-kondo, and shellcheck if installed (CI requires it)
 make fmt         # cljfmt fix   |  make fmt-check
 make build       # target/site.jar  →  java -jar target/site.jar
 make ci          # fmt-check lint test build — must pass before every commit
+make server-setup deploy rollback push-content pull-content check-live  # the server; see README
 ```
 
 ## How the app is wired

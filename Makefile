@@ -1,6 +1,7 @@
 # Development workflow. `make help` lists targets.
 .DEFAULT_GOAL := help
-.PHONY: help deps totp-secret repl run watch test test-clj test-cljs lint fmt fmt-check cljs-release build ci hooks clean
+.PHONY: help deps totp-secret repl run watch test test-clj test-cljs lint lint-sh fmt fmt-check cljs-release build ci hooks clean \
+	require-host server-setup deploy rollback push-content pull-content check-live
 
 SHADOW := npx shadow-cljs
 
@@ -38,8 +39,14 @@ test-cljs: node_modules ## Run ClojureScript tests on Node
 	$(SHADOW) compile test
 	node target/cljs-test/tests.js
 
-lint: ## Lint with clj-kondo
+lint: lint-sh ## Lint with clj-kondo and shellcheck
 	clojure -M:lint
+
+# CI must have shellcheck; elsewhere it is skipped when not installed.
+lint-sh:
+	@if command -v shellcheck >/dev/null; then shellcheck deploy/*.sh scripts/pre-commit; \
+	elif [ -n "$$CI" ]; then echo "shellcheck is missing"; exit 1; \
+	else echo "shellcheck not installed, skipping"; fi
 
 fmt: ## Format all Clojure files in place
 	clojure -M:fmt fix src test dev build.clj
@@ -58,6 +65,56 @@ ci: fmt-check lint test build ## Everything CI runs
 hooks: ## Install the git pre-commit hook
 	ln -sf ../../scripts/pre-commit .git/hooks/pre-commit
 	@echo "pre-commit hook installed"
+
+# --- Server (see "Deploying" in README.md). HOST is an SSH address. ----------
+
+SRC ?= .
+BACKUP_DIR ?= $(HOME)/site-backups/$(shell date -u +%Y%m%dT%H%M%SZ)
+IMAGE ?= /static/img/projects/garmin-claude-coach/today.png
+
+require-host:
+	@test -n "$(HOST)" || { echo "Name the server: make <target> HOST=user@host"; exit 1; }
+
+server-setup: require-host ## Set up or update the server: HOST=… DOMAINS="a.com www.a.com"
+	@test -n "$(DOMAINS)" || { echo 'Name the host names: DOMAINS="example.com www.example.com"'; exit 1; }
+	ssh $(HOST) 'rm -rf site-deploy'
+	scp -qr deploy $(HOST):site-deploy
+	ssh -t $(HOST) "sudo bash site-deploy/setup.sh --domains '$(DOMAINS)'"
+
+# BRANCH_OK=1 allows another branch than master, for rehearsals.
+deploy: require-host ## Test, build and install the current commit: HOST=…
+	@test -z "$$(git status --porcelain)" || { echo "Commit or remove local changes first."; exit 1; }
+	@test "$(BRANCH_OK)" = 1 || test "$$(git branch --show-current)" = master || \
+		{ echo "Not on master (BRANCH_OK=1 to deploy this branch anyway)."; exit 1; }
+	$(MAKE) ci
+	commit=$$(git rev-parse --short=12 HEAD) && \
+		scp -q target/site.jar $(HOST):site-$$commit.jar && \
+		ssh -t $(HOST) "sudo site-install-release site-$$commit.jar $$commit && rm site-$$commit.jar"
+
+rollback: require-host ## Switch the server back to the release before: HOST=…
+	ssh -t $(HOST) 'sudo site-install-release --rollback'
+
+push-content: require-host ## First fill of the server's content: HOST=… [SRC=dir] [REPLACE=1]
+	@# scp follows links, which could make some other file of yours public.
+	@links=$$(find $(SRC)/content $(SRC)/static/img ! -type f ! -type d) && test -z "$$links" || \
+		{ echo "$(SRC) may only hold plain files and directories."; exit 1; }
+	ssh $(HOST) 'rm -rf site-content && mkdir -m 700 site-content && mkdir site-content/static'
+	scp -qr $(SRC)/content $(HOST):site-content/content
+	scp -qr $(SRC)/static/img $(HOST):site-content/static/img
+	ssh $(HOST) "rm -rf site-content/content/.trash && find site-content -name '.*.tmp' -delete"
+	ssh -t $(HOST) "sudo site-import-content site-content $(if $(filter 1,$(REPLACE)),--replace) && rm -rf site-content"
+
+# Never into the repo: it is public, and this includes drafts.
+pull-content: require-host ## Back up the server's content and images: HOST=… [BACKUP_DIR=dir]
+	@dir="$(BACKUP_DIR)" && \
+	case "$$(realpath -m "$$dir")/" in "$(CURDIR)"/*) echo "BACKUP_DIR must be outside the repo."; exit 1;; esac && \
+	mkdir -p -m 700 "$$dir" && mkdir -p "$$dir/static" && \
+	rsync -a --exclude '.*.tmp' $(HOST):/srv/site/content "$$dir/" && \
+	rsync -a --exclude '.*.tmp' $(HOST):/srv/site/static/img "$$dir/static/" && \
+	echo "Backed up to $$dir"
+
+check-live: ## Check a live server from outside: URL=https://… IP=… [IMAGE=/static/img/…]
+	deploy/check-live.sh "$(URL)" "$(IP)" "$(IMAGE)"
 
 clean: ## Remove build output
 	rm -rf target .shadow-cljs resources/public/js

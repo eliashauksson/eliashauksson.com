@@ -77,3 +77,30 @@ make build    # target/site.jar → java -jar target/site.jar (run next to conte
 ```
 
 `make help` lists every target.
+
+## Deploying
+
+The site runs on Ubuntu 26.04 as a jar behind Nginx, managed by systemd. The jar is built on your machine; the server needs no build tools. `HOST` below is the SSH address of your user there.
+
+### First setup
+
+1. On the server you need a user of your own with `sudo` and your SSH key, not root: setup turns off password and root logins. If the server only gives you root: `adduser you && usermod -aG sudo you`, copy `/root/.ssh/authorized_keys` to `/home/you/.ssh/` (owned by `you`), and check that you can log in as `you`.
+2. Point the host name's DNS records at the server.
+3. `make server-setup HOST=you@server DOMAINS="example.com www.example.com"`. It prints a `certbot` command: run it on the server, then run `make server-setup` again to turn on HTTPS. The first domain names the certificate. Keep your SSH session open until a second one works.
+4. On the server, fill in `sudo nano /etc/site/site.env`. Make every secret new (`openssl rand -hex 24` for the admin password, `make totp-secret` on your machine for the code secret, an app-specific SMTP token). Leave both admin values empty to keep `/admin` off.
+5. `make push-content HOST=you@server` copies `content/` and `static/img/` there (`SRC=<dir>` takes them from another directory).
+6. `make deploy HOST=you@server`
+7. `make check-live URL=https://example.com IP=<server address>`, then the checks it lists to do by hand. If the default image doesn't exist there, add `IMAGE=/static/img/...`.
+
+### Afterwards
+
+| Task | Command |
+|---|---|
+| Release the current `master` | `make deploy HOST=…` (runs `make ci` first; `BRANCH_OK=1` for another branch) |
+| Go back to the release before | `make rollback HOST=…` |
+| Apply changes in `deploy/` | `make server-setup HOST=… DOMAINS="…"` (keeps content and secrets) |
+| Back up content and images | `make pull-content HOST=…` |
+| Logs | on the server: `sudo journalctl -u site -f` |
+| After editing secrets | on the server: `sudo systemctl restart site` |
+
+**The server holds the real content.** Write in the live admin; deploys never touch content or images, and files you add to `content/` in git don't reach the live site. Nothing on the server is backed up automatically, so run `make pull-content` now and then. It saves to `~/site-backups/<time>/`, outside the repo on purpose: it includes drafts, and the repo is public. To restore a backup, `make push-content SRC=<backup dir> REPLACE=1` (the replaced data is kept in `/srv/site-old-<time>/` on the server). A restore leaves out the trash, which stays in the backup. The backup doesn't include `/etc/site/site.env`.
