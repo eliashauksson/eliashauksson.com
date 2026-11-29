@@ -74,7 +74,9 @@
            :extra {})))
 
 (defn- valid-slug? [s]
-  (boolean (re-matches #"[a-z0-9]+(-[a-z0-9]+)*" s)))
+  ;; The length first: a very long match would overflow the stack.
+  (boolean (and (<= (count s) 300)
+                (re-matches #"[a-z0-9]+(-[a-z0-9]+)*" s))))
 
 (defn- valid-date? [s]
   (and (boolean (re-matches #"\d{4}-\d{2}-\d{2}" s))

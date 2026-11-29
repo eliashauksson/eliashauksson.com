@@ -4,6 +4,10 @@ on:
   push:
   pull_request:
 
+# The checks only read the code, so a compromised action can't change it.
+permissions:
+  contents: read
+
 jobs:
   ci:
     runs-on: ubuntu-latest
@@ -15,7 +19,8 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - uses: DeLaGuardo/setup-clojure@13.7.0
+      # Third party, so pinned to a commit: a tag can be moved.
+      - uses: DeLaGuardo/setup-clojure@6d46099eae24853c33c0482f2bb54edf4f1a4c74 # 13.7.0
         with:
           cli: 1.12.7.1681
 

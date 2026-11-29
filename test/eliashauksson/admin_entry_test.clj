@@ -122,3 +122,8 @@
     (is (= "ride-2" (slug-for #{"ride"} :slug "" :title "Ride")))
     (is (= "mine" (slug-for #{"mine"} :slug "mine" :title "Ride")))
     (is (= "" (slug-for #{} :slug "" :title "???")))))
+
+(deftest a-huge-slug-is-an-error-not-a-crash
+  (is (some #{"Slug must use lowercase letters, numbers, and hyphens only."}
+            (admin-entry/validate :logbook
+                                  (form :logbook :slug (apply str "a" (repeat 20000 "-a")))))))
