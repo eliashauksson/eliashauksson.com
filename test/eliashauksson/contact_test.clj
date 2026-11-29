@@ -55,3 +55,20 @@
          (contact/spam-log-line "1.2.3.4" "honeypot" "a@b.c\nspam\tip=\u001bfake")))
   (is (str/ends-with? (contact/spam-log-line nil "x" (apply str (repeat 999 "a")))
                       (str "email=" (apply str (repeat 254 "a"))))))
+
+(deftest hostile-input-is-judged-quickly
+  ;; Anyone can post these, so no check may take time that grows much faster
+  ;; than the input. The bound is generous, to hold on a slow machine too.
+  (let [repeated (fn [s] (apply str (repeat (quot 64000 (count s)) s)))]
+    (doseq [value [(str (repeated " ") "x") (str "a@" (repeated ".")) (str "a@" (repeated "b."))
+                   (repeated "a@") (repeated "\"") (repeated "(") (repeated "a@b.c,")
+                   (str "\"" (repeated "\\")) (repeated "a")]
+            field ["name" "email" "message"]]
+      (let [params (assoc {"name" "Test Person" "email" "a@example.org"
+                           "message" "Long enough to send."}
+                          field value)
+            start (System/nanoTime)]
+        (contact/check params 0 10000)
+        (contact/spam-log-line "203.0.113.1" :x value)
+        (is (< (/ (- (System/nanoTime) start) 1e6) 1000)
+            (str field " " (subs value 0 10)))))))

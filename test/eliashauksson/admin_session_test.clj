@@ -50,3 +50,7 @@
                 "/admin@x" "/admin/\\x" "/admin/../home" "/admin?x" "https://x"
                 "https://x/admin" "/admin\r\nSet-Cookie: a=b" "/admin\n" ["/admin/x"]]]
     (is (= "/admin" (session/safe-next path)) (pr-str path))))
+
+(deftest a-very-long-path-is-refused-without-crashing
+  (doseq [segments [200 8000]]
+    (is (= "/admin" (session/safe-next (str "/admin" (apply str (repeat segments "/a"))))))))
