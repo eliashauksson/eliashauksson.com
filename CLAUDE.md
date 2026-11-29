@@ -23,9 +23,40 @@ Work happens on branch `clojure-rewrite`. Production (eliashauksson.com) still r
 
 Not yet ported but still in the repo: `deploy/` (still the Python deploy scripts).
 
-For step 8: images in `static/img/` are outside the jar, so Nginx must serve `/static/img/` from `STATIC_DIR/img/` and pass the rest of `/static/` to the app's assets. `content/` and `static/` must be deployed next to the jar (or pointed at with `CONTENT_DIR`/`STATIC_DIR`). The admin needs write access to `content/` and `static/img/`, and a deploy must not overwrite or delete entries or images changed on the server. On `/static/img/` Nginx must send `X-Content-Type-Options: nosniff` itself, since uploads there don't pass through the app; on `/admin/media/upload` its `client_max_body_size` must be at least 6 MB, and the same for `/admin/media/paste`.
+For step 8: images in `static/img/` are outside the jar, so Nginx serves `/static/img/` from `STATIC_DIR/img/` and passes the rest of `/static/` to the app's assets. `content/` and `static/` must be deployed next to the jar (or pointed at with `CONTENT_DIR`/`STATIC_DIR`). A deploy must not overwrite or delete entries or images changed on the server.
 
-Also for step 8, the contact form relies on Nginx: it must send `Host $host` (cross-site check) and `X-Forwarded-For $proxy_add_x_forwarded_for` (without it every visitor shares one rate limit), should buffer request bodies (slow uploads), and should set `client_max_body_size`; a site-wide `limit_req` replaces Flask's global default limit. The systemd unit needs `APP_ENV=production`, `SECRET_KEY`, the `MAIL_*` variables and, to turn the admin on, `ADMIN_PASSWORD` (24+ characters) with `ADMIN_TOTP_SECRET`, or the app won't start. The server clock must be synced (NTP), or codes are refused. The admin login relies on the same `Host` and `X-Forwarded-For` headers; Nginx may add a `limit_req` on `/admin/login`.
+### Server security checklist (step 8 implements and verifies this)
+
+The app relies on these; none of it is done yet. The old Flask `deploy/` must not be reused (it runs the service as the sudo user from a directory that user can write, and its Nginx serves the whole `static/`); delete it in step 8.
+
+**User and files**
+- A system user `site` of its own: no login shell, no sudo, not the account used for SSH.
+- The jar and everything else is owned by root and read-only for `site`. It writes only `CONTENT_DIR` and `STATIC_DIR/img/`. Nginx needs only read access to `STATIC_DIR/img/`.
+
+**systemd unit**
+- `User=site`, `NoNewPrivileges=yes`, `ProtectSystem=strict`, `ReadWritePaths=` those two directories, `ProtectHome=yes`, `PrivateTmp=yes`, `PrivateDevices=yes`, `ProtectKernelTunables=yes`, `ProtectKernelModules=yes`, `ProtectControlGroups=yes`, `RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX`, `CapabilityBoundingSet=` (empty). Not `MemoryDenyWriteExecute`: the JVM compiles code at runtime. Send a real contact mail and upload an image under the sandbox, since it can break DNS or file access.
+- `MemoryMax=`, `TasksMax=` and a `java -Xmx` well below `MemoryMax`, so a flood can't take the machine down. Java 21 (Jetty 12 needs at least 17).
+- Secrets in an `EnvironmentFile` owned by root with mode 600: `APP_ENV=production`, `SECRET_KEY`, `MAIL_*` and, to turn the admin on, `ADMIN_PASSWORD` (24+ characters) with `ADMIN_TOTP_SECRET`, or the app won't start. Generate all three fresh for this server (`make totp-secret` on your own machine); reuse none from Flask, development or a demo. Use an app-specific SMTP token, not the mail account's password.
+- The clock must be synced (NTP), or one-time codes are refused.
+
+**Nginx**
+- TLS only: port 80 only redirects (and serves certificate renewal). `server_tokens off`.
+- A default server for unknown names and the bare IP that answers `return 444` (on 443 with `ssl_reject_handshake on`). Only the real host names are proxied.
+- `proxy_pass` to `127.0.0.1` with `proxy_set_header Host $host` (cross-site check) and `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for` (the app trusts the last entry; without it every visitor shares one rate limit). If another proxy or CDN is ever put in front, this has to be redone.
+- Keep request buffering on; set `client_header_timeout`, `client_body_timeout` and `send_timeout`.
+- `limit_req` site-wide (replaces Flask's global limit; allow a burst, a page loads several files), stricter ones on `/admin/login` and on POSTs to `/contact` and `/de/contact`, and `limit_conn` per address.
+- `client_max_body_size`: 100k by default, 3m under `/admin/` (editor saves reach 2.5 MB), 6m on exactly `/admin/media/upload` and `/admin/media/paste`.
+- `location ^~ /static/img/` with `alias STATIC_DIR/img/` (trailing slash on both): `autoindex off`, deny dotfiles, and `add_header ... always` for `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox` and `Strict-Transport-Security`, since these files don't pass through the app. Elsewhere don't add headers the app already sends.
+
+**Machine**
+- Firewall: only SSH, 80 and 443. The app's port is never reachable from outside.
+- SSH with keys only, no root password login. Automatic security updates (Java and Nginx included).
+
+**Repository** (it is public): never commit secrets, or drafts and images written on the server.
+
+**Check on the live server:** no version in any `Server` header or error page; the bare IP gets nothing; an image under `/static/img/` has the three headers; a forged `X-Forwarded-For` doesn't escape the limits; the app's port is closed from outside; a 3 MB editor save is refused by the app, not Nginx, and a 5 MB photo uploads; admin login works with a code.
+
+**Accepted risks:** uploaded images are public at once at guessable addresses, also those of drafts, so don't upload secret pictures. Admin sessions can't be revoked one at a time (change `SECRET_KEY`, the password or the TOTP secret to end all). A flood can use up the contact form's global send limit and block real messages for a while. Used one-time codes and rate limits are forgotten on restart.
 
 ## Stack
 
