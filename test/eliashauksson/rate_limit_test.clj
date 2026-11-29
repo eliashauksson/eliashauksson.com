@@ -35,11 +35,16 @@
     (is (= [nil :rate_limit nil nil nil :rate_limit]
            (mapv #(:report (limiter "a" %)) [0 1 2 3 10 11])))))
 
-(deftest tracked-keys-are-capped
-  (let [limiter (rate-limit/limiter [{:max 5 :window-ms 10}] 2)]
+(deftest a-full-limiter-still-lets-new-clients-in
+  (let [limiter (rate-limit/limiter [{:max 1 :window-ms 100}] 2)]
     (is (:allowed? (limiter "a" 0)))
-    (is (:allowed? (limiter "b" 0)))
-    (is (= {:allowed? false :report :limiter_full} (limiter "c" 1)))
-    (is (= {:allowed? false :report nil} (limiter "d" 2)))
-    (is (:allowed? (limiter "a" 3)) "known keys still work")
-    (is (:allowed? (limiter "c" 11)) "expired keys make room")))
+    (is (:allowed? (limiter "b" 1)))
+    (is (:allowed? (limiter "c" 2)) "a, the longest quiet, makes room")
+    (is (not (:allowed? (limiter "b" 3))) "b is still counted")
+    (is (not (:allowed? (limiter "c" 4))))
+    (is (:allowed? (limiter "a" 5)) "a was forgotten")))
+
+(deftest a-flood-of-addresses-shuts-nobody-out
+  (let [limiter (rate-limit/limiter [{:max 2 :window-ms 3600000}])]
+    (is (every? :allowed? (map #(limiter (str "flood-" %) %) (range 12000))))
+    (is (:allowed? (limiter "admin" 12000)))))
