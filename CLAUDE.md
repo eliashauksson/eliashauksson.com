@@ -31,7 +31,7 @@ Also for step 8, the contact form relies on Nginx: it must send `Host $host` (cr
 
 | Layer | Detail |
 |---|---|
-| Server | Ring + Jetty (`ring/ring-jetty-adapter`), routing with Reitit |
+| Server | Ring + Jetty 12 (`ring/ring-jetty-adapter`), routing with Reitit |
 | HTML | Hiccup 2 (`hiccup2.core/html`), server-rendered; auto-escapes strings |
 | i18n | JSON string files read with `org.clojure/data.json` |
 | Mail | SMTP through Jakarta Mail (`org.eclipse.angus/angus-mail`) |
@@ -223,4 +223,5 @@ Personal overrides go in `.claude/settings.local.json` (gitignored).
 - Every response gets security headers via `middleware/wrap-security-headers` (handler-set headers win): `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, same-origin `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy`, HSTS in production. CSP: `default-src 'self'`, `script-src 'self'`, `style-src 'self'` (no inline scripts or style attributes; scripts may still set styles through the DOM), `form-action 'self'`, `frame-ancestors 'none'`. Jetty sends no `Server` header.
 - The CSP is data (`middleware/csp-directives`); variants override single directives instead of appending (browsers ignore repeated directives). The REPL dev server (`user/go` sets `:dev? true`) gets `'unsafe-eval'`, inline styles and a websocket to `localhost:9630` for shadow-cljs hot reload. `:dev?` never comes from env vars, so `java -jar` and tests always use the strict policy.
 - Hiccup 2 escapes all strings; only use `hiccup2.core/raw` for HTML that is already sanitised. Translations and Markdown contain no HTML (line breaks in `about_intro` are `\n`).
+- Library versions were checked against the OSV vulnerability database (osv.dev) on 2026-11-29, with no known flaws in the runtime tree (`clojure -Stree`); nothing checks this automatically, so repeat it before a deploy and now and then after. Jetty 11 gets no more public fixes: stay on a Ring release that ships a maintained Jetty.
 - Static files are served from the classpath under `public/`, then from `STATIC_DIR`; everything in `STATIC_DIR` is public. Path traversal returns 404 for both (tested). Slugs only select among files already read, so they never build a file path.
