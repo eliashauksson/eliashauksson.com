@@ -139,7 +139,9 @@
                                     (contact-handler/services config)
                                     translations
                                     (content/load-localized "about.md"))
-                            (admin-routes config not-found)))
+                            (admin-routes config not-found))
+                      ;; Reitit would answer OPTIONS with 200 on every route.
+                      {:reitit.ring/default-options-endpoint nil})
          (ring/routes
           ;; Assets are served at /static/, matching the URLs Nginx serves
           ;; directly in production: first those shipped under resources/public,

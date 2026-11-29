@@ -8,7 +8,9 @@
   "Starts Jetty on localhost (Nginx proxies to it in production).
   Returns the server so it can be stopped."
   [ring-handler {:keys [port]} & {:keys [join?] :or {join? false}}]
-  (jetty/run-jetty ring-handler {:port port :host "127.0.0.1" :join? join?}))
+  (jetty/run-jetty ring-handler {:port port :host "127.0.0.1" :join? join?
+                                 ;; The version tells an attacker what to try.
+                                 :send-server-version? false}))
 
 (defn -main [& _args]
   (let [config (config/startup-checks (config/load-config))]

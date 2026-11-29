@@ -19,9 +19,16 @@
     (is (contains? (:headers (handler {})) "Strict-Transport-Security"))))
 
 (deftest production-csp-is-strict
-  (is (= (str "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
-              "script-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none';")
+  (is (= (str "default-src 'self'; img-src 'self' data:; style-src 'self'; "
+              "script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; "
+              "frame-ancestors 'none';")
          middleware/content-security-policy)))
+
+(deftest isolates-the-site-from-other-origins
+  (let [headers (:headers ((middleware/wrap-security-headers (respond-with {}) {}) {}))]
+    (is (= "same-origin" (get headers "Cross-Origin-Opener-Policy")))
+    (is (= "same-origin" (get headers "Cross-Origin-Resource-Policy")))
+    (is (str/includes? (get headers "Permissions-Policy") "geolocation=()"))))
 
 (defn- csp-for [config]
   (get-in ((middleware/wrap-security-headers (respond-with {}) config) {})

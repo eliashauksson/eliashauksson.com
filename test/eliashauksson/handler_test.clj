@@ -251,3 +251,8 @@
                      "<a class=\"active\" href=\"/projects\">Projects</a>"))
   (is (str/includes? (body-str (get-path "/logbook/linked"))
                      "<a class=\"active\" href=\"/logbook\">Logbook</a>")))
+
+(deftest unusual-methods-reach-nothing
+  (doseq [method [:trace :options :put :delete :patch]
+          path ["/home" "/contact" "/health"]]
+    (is (= 404 (:status (app (mock/request method path)))) [method path])))

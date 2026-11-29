@@ -9,16 +9,19 @@
   (array-map
    "default-src" "'self'"
    "img-src" "'self' data:"
-   "style-src" "'self' 'unsafe-inline'"
+   "style-src" "'self'"
    "script-src" "'self'"
    "object-src" "'none'"
    "base-uri" "'self'"
+   ;; Not covered by default-src: where forms may send what is typed in them.
+   "form-action" "'self'"
    "frame-ancestors" "'none'"))
 
 (def dev-csp-directives
-  "REPL dev server only: shadow-cljs dev builds load code with eval and
-  hot-reload over a websocket to their own port."
+  "REPL dev server only: shadow-cljs dev builds load code with eval,
+  hot-reload over a websocket to their own port and style their overlay inline."
   (assoc csp-directives
+         "style-src" "'self' 'unsafe-inline'"
          "script-src" "'self' 'unsafe-eval'"
          "connect-src" "'self' ws://localhost:9630"))
 
@@ -32,7 +35,11 @@
   {"X-Content-Type-Options" "nosniff"
    "X-Frame-Options" "DENY"
    "Referrer-Policy" "strict-origin-when-cross-origin"
-   "Content-Security-Policy" content-security-policy})
+   "Content-Security-Policy" content-security-policy
+   ;; Other sites can't keep a handle on our window, or load our files.
+   "Cross-Origin-Opener-Policy" "same-origin"
+   "Cross-Origin-Resource-Policy" "same-origin"
+   "Permissions-Policy" "camera=(), microphone=(), geolocation=(), payment=()"})
 
 (defn security-headers
   "Headers to add to every response. HSTS only in production, because it
