@@ -177,7 +177,7 @@ main.container { flex: 1; }
   min-height: 100vh;
   width: 100%;
   overflow: hidden;
-  background: url('/static/img/mountain_in_the_morning.jpg') center / cover no-repeat;
+  background: url('/static/images/mountain_in_the_morning.jpg') center / cover no-repeat;
 }
 .home-hero__overlay {
   position: absolute;

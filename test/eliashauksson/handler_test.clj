@@ -1,5 +1,6 @@
 (ns eliashauksson.handler-test
-  (:require [clojure.string :as str]
+  (:require [clojure.java.io :as io]
+            [clojure.string :as str]
             [clojure.test :refer [deftest is]]
             [eliashauksson.handler :as handler]
             [eliashauksson.views.about :as about]
@@ -101,6 +102,15 @@
   (let [response (get-path "/static/css/style.css")]
     (is (= 200 (:status response)))
     (is (str/includes? (body-str response) "--ink"))))
+
+(deftest the-hero-image-the-stylesheet-names-is-served
+  (let [url (re-find #"/static/images/[^']+" (slurp (io/resource "public/css/style.css")))]
+    (is (= 200 (:status (get-path url))))))
+
+(deftest the-jar-has-nothing-under-static-img
+  ;; In production Nginx serves /static/img/ from STATIC_DIR alone, so an
+  ;; asset there would only work in development.
+  (is (nil? (io/resource "public/img"))))
 
 (deftest static-path-traversal-is-blocked
   (is (= 404 (:status (get-path "/static/../eliashauksson/handler.clj")))))
