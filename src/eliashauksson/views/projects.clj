@@ -21,7 +21,7 @@
 
 (defn- cover [url]
   (when (and url (markdown/safe-url? url markdown/image-schemes))
-    [:div.content-detail__figure [:img {:src url :alt "" :loading "lazy"}]]))
+    [:div.content-detail__figure [:img {:src url :alt ""}]]))
 
 (defn render-detail
   "One project's page. Needs `:entry` in the context."

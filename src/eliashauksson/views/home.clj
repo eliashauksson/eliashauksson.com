@@ -9,8 +9,8 @@
     [:span "46.55°N / 8.07°E"]
     [:span "05:14 · ALT 3180 M"]]
    [:div.home-hero__content
-    [:div.home-hero__eyebrow "— Fieschergletscher, before sunrise"]
-    [:p.intro (i18n/t text :home_intro)]]
+    [:div.home-hero__eyebrow (i18n/t text :home_eyebrow)]
+    [:h1.intro (i18n/t text :home_intro)]]
    [:div.home-hero__caption (i18n/t text :home_caption)]])
 
 (defn render [{:keys [text] :as context}]

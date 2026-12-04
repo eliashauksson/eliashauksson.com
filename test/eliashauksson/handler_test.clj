@@ -32,7 +32,8 @@
   (let [response (get-path "/home")]
     (is (= 200 (:status response)))
     (is (str/starts-with? (get-in response [:headers "Content-Type"]) "text/html"))
-    (is (str/includes? (body-str response) "an electrical engineering student"))))
+    (is (str/includes? (body-str response) "an electrical engineering student"))
+    (is (str/includes? (body-str response) "<h1 class=\"intro\">"))))
 
 (deftest home-defaults-to-english
   (is (str/includes? (body-str (get-path "/home")) "<html lang=\"en\">")))
@@ -48,7 +49,8 @@
         body (body-str response)]
     (is (= 200 (:status response)))
     (is (str/includes? body "<html lang=\"de\">"))
-    (is (str/includes? body "Elektrotechnikstudent"))))
+    (is (str/includes? body "Elektrotechnikstudent"))
+    (is (str/includes? body "Fieschergletscher, vor Sonnenaufgang"))))
 
 (deftest health-check
   (let [response (get-path "/health")]
@@ -161,7 +163,7 @@
     (is (str/includes? body "<title>Elías Hauksson - Alpha Project</title>"))
     (is (str/includes? body "Published 2026-03-01"))
     (is (str/includes? body "[ Status · in-progress ]"))
-    (is (str/includes? body "<img alt=\"\" loading=\"lazy\" src=\"/static/img/test.svg\" />"))
+    (is (str/includes? body "<img alt=\"\" src=\"/static/img/test.svg\" />"))
     (is (str/includes? body "<p>Alpha <strong>body</strong>.</p>"))
     (is (str/includes? body "href=\"/de/projects/alpha\" hreflang=\"de\""))))
 

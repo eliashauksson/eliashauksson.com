@@ -23,6 +23,8 @@
   (let [html (render :de {})]
     (is (str/includes? html "action=\"/de/contact\""))
     (is (str/includes? html "Nachricht senden"))
+    (is (str/includes? html "aria-label=\"Soziale Netzwerke\""))
+    (is (str/includes? html ">Anderswo</div>"))
     (is (str/includes? html "href=\"/contact\" hreflang=\"en\""))))
 
 (deftest shows-status-and-errors

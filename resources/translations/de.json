@@ -4,9 +4,12 @@
   "nav_projects": "Projekte",
   "nav_logbook": "Logbuch",
   "nav_contact": "Kontakt",
+  "nav_toggle": "Navigation umschalten",
+  "nav_language": "Sprache",
 
   "home_title": "Start",
   "home_intro": "Hallo, ich bin Elías, Elektrotechnikstudent an der EPFL.",
+  "home_eyebrow": "— Fieschergletscher, vor Sonnenaufgang",
   "home_caption": "Auf dem Fieschergletscher vor Sonnenaufgang, aufgenommen während einer Skitour – Pixel 6",
 
   "about_title": "Über mich",
@@ -21,6 +24,8 @@
   "contact_email": "E-Mail",
   "contact_message": "Nachricht",
   "contact_button": "Nachricht senden",
+  "contact_elsewhere": "Anderswo",
+  "contact_social_links": "Soziale Netzwerke",
 
   "contact_spam": "Die Nachricht konnte nicht gesendet werden. Bitte versuche es erneut.",
   "contact_required": "Bitte fülle Name, E-Mail und Nachricht aus.",

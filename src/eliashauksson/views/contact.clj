@@ -39,8 +39,9 @@
      [:div.form-actions
       [:button.btn {:type "submit"} (i18n/t text :contact_button)]]]))
 
-(def ^:private social-links
-  [:aside.contact__socials {:aria-label "Social links"}
+(defn- social-links [text]
+  [:aside.contact__socials {:aria-label (i18n/t text :contact_social_links)}
+   [:div.contact__elsewhere (i18n/t text :contact_elsewhere)]
    [:ul
     (for [[label url] socials]
       [:li [:a {:href url :target "_blank" :rel "noopener"}
@@ -64,4 +65,4 @@
                   error [:div.alert.alert--error {:role "alert"} (i18n/t text error)])
                 [:div.contact__grid
                  (contact-form context outcome)
-                 social-links]]))
+                 (social-links text)]]))

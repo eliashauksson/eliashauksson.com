@@ -5,6 +5,7 @@
 
 (def ^:private text
   {:nav_home "Home" :nav_about "About" :nav_contact "Contact" :about_title "About me"
+   :nav_toggle "Toggle navigation" :nav_language "Language"
    :about_intro "First line\nSecond <line>" :about_label "Profile"})
 
 (defn- render [about-md]

@@ -33,19 +33,19 @@
        :class (when (= target current-lang) "active")}
    (str/upper-case (name target))])
 
-(defn- language-switcher [{:keys [lang path]}]
-  [:li.language-switcher {:aria-label "Language"}
+(defn- language-switcher [{:keys [lang path text]}]
+  [:li.language-switcher {:aria-label (i18n/t text :nav_language)}
    (interpose [:span {:aria-hidden "true"} "/"]
               (map #(language-link lang path %) i18n/languages))])
 
-(defn navbar [{:keys [lang nav-sections] :as opts}]
+(defn navbar [{:keys [lang text nav-sections] :as opts}]
   [:nav.navbar
    [:div.navbar-inner
     [:div.logo
      [:a {:href (i18n/path lang "/home")} "Hauksson"]
      [:span.logo__tag "EE · CH"]]
     [:button.nav-toggle {:type "button"
-                         :aria-label "Toggle navigation"
+                         :aria-label (i18n/t text :nav_toggle)
                          :aria-expanded "false"
                          :aria-controls "site-nav-links"}
      (repeat 3 [:span {:aria-hidden "true"}])]
