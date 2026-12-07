@@ -336,3 +336,15 @@
     (is (str/includes? body "<loc>https://eliashauksson.com/de/logbook</loc>"))
     (is (not (str/includes? body "/de/projects/undated")) "only languages with a file of their own")
     (is (not (str/includes? body "secret")) "no drafts")))
+
+(deftest serves-the-favicon-at-the-root
+  (let [response (get-path "/favicon.ico")]
+    (is (= 200 (:status response)))
+    (is (= "image/x-icon" (get-in response [:headers "Content-Type"])))))
+
+(deftest the-icons-pages-link-are-served
+  (let [body (body-str (get-path "/about"))]
+    (doseq [path ["/static/favicon.svg" "/static/images/favicon-96.png"
+                  "/static/images/apple-touch-icon.png"]]
+      (is (str/includes? body (str "href=\"" path "\"")) path)
+      (is (= 200 (:status (get-path path))) path))))

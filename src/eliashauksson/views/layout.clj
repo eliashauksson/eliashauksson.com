@@ -83,6 +83,11 @@
             [:meta {:name "viewport" :content "width=device-width, initial-scale=1"}]
             [:title full-title]
             (seo/head-tags (assoc opts :full-title full-title))
+            ;; SVG for browsers that take it, a PNG in a multiple of 48 px for
+            ;; search results, and the root /favicon.ico for everything else.
+            [:link {:rel "icon" :href "/static/favicon.svg" :type "image/svg+xml"}]
+            [:link {:rel "icon" :href "/static/images/favicon-96.png" :sizes "96x96"}]
+            [:link {:rel "apple-touch-icon" :href "/static/images/apple-touch-icon.png"}]
             [:link {:rel "stylesheet" :href "/static/css/style.css"}]]
            [:body {:class (when home? "home-page")}
             (navbar opts)

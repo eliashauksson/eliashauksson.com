@@ -132,6 +132,9 @@
          ["/de/" (redirect-to "/de/home")]
          ["/health" {:get (fn [_] (-> (response/response "ok")
                                       (response/content-type "text/plain")))}]
+         ;; Browsers and crawlers ask for it at the root, whatever the page says.
+         ["/favicon.ico" {:get (fn [_] (-> (response/resource-response "public/favicon.ico")
+                                           (response/content-type "image/x-icon")))}]
          ["/robots.txt" (text-route "text/plain; charset=utf-8" sitemap/robots-txt)]
          ["/sitemap.xml" (text-route "application/xml; charset=utf-8"
                                      #(sitemap/render (sitemap-pages config)))]]
