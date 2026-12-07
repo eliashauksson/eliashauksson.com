@@ -318,3 +318,21 @@
 (deftest the-default-preview-image-is-served
   (let [response (get-path "/static/images/og-default.jpg")]
     (is (= 200 (:status response)))))
+
+(deftest serves-robots-txt
+  (let [response (get-path "/robots.txt")]
+    (is (= 200 (:status response)))
+    (is (= "text/plain; charset=utf-8" (get-in response [:headers "Content-Type"])))
+    (is (str/includes? (body-str response) "Disallow: /admin"))))
+
+(deftest serves-a-sitemap-of-published-pages
+  (let [response (get-path "/sitemap.xml")
+        body (body-str response)]
+    (is (= 200 (:status response)))
+    (is (= "application/xml; charset=utf-8" (get-in response [:headers "Content-Type"])))
+    (is (str/includes? body "<loc>https://eliashauksson.com/de/contact</loc>"))
+    (is (str/includes? body "<loc>https://eliashauksson.com/de/projects/alpha</loc>"))
+    (is (str/includes? body "<loc>https://eliashauksson.com/projects/undated</loc>"))
+    (is (str/includes? body "<loc>https://eliashauksson.com/de/logbook</loc>"))
+    (is (not (str/includes? body "/de/projects/undated")) "only languages with a file of their own")
+    (is (not (str/includes? body "secret")) "no drafts")))

@@ -141,15 +141,22 @@
          (filter #(= slug (:slug %)))
          first)))
 
+(defn entry-languages
+  "Every visible entry's slug in `section`, mapped to the set of languages that
+  have it in their own files (not through the fallback to the default
+  language)."
+  [content-dir section]
+  (reduce (fn [found lang]
+            (reduce #(update %1 (:slug %2) (fnil conj #{}) lang)
+                    found
+                    (read-section content-dir section lang)))
+          (sorted-map)
+          i18n/languages))
+
 (defn languages-with
-  "The languages that have an entry with `slug` in their own files, so not
-  through the fallback to the default language."
+  "The languages that have the entry with `slug` in their own files."
   [content-dir section slug]
-  (let [slug (clean-slug slug)]
-    (into #{}
-          (filter (fn [lang]
-                    (some #(= slug (:slug %)) (read-section content-dir section lang))))
-          i18n/languages)))
+  (get (entry-languages content-dir section) (clean-slug slug) #{}))
 
 (defn visible-sections
   "The sections that have something to list in `lang`."

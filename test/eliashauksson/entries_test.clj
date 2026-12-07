@@ -111,3 +111,9 @@
   (is (= #{:en} (entries/languages-with fixtures :projects "Undated")))
   (is (= #{} (entries/languages-with fixtures :projects "secret")))
   (is (= #{} (entries/languages-with fixtures :projects "nothing"))))
+
+(deftest entry-languages-maps-slugs-to-their-own-languages
+  (let [found (entries/entry-languages fixtures :projects)]
+    (is (= #{:en :de} (get found "alpha")))
+    (is (= #{:en} (get found "undated")))
+    (is (not (contains? found "secret")))))

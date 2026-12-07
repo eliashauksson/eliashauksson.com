@@ -9,6 +9,7 @@
             [eliashauksson.entries :as entries]
             [eliashauksson.i18n :as i18n]
             [eliashauksson.middleware :as middleware]
+            [eliashauksson.sitemap :as sitemap]
             [eliashauksson.views.about :as about]
             [eliashauksson.views.error :as error]
             [eliashauksson.views.home :as home]
@@ -102,12 +103,38 @@
                              (fn [entry]
                                {:related-project (related-project config lang entry)})))])))
 
+(defn- sitemap-pages
+  "Every page there is to find, with the languages it really exists in. Section
+  lists are there in the languages whose navbar links them."
+  [{:keys [content-dir]}]
+  (concat
+   (for [page-path (conj (mapv first pages) "/contact")]
+     {:path page-path :langs i18n/languages})
+   (for [section entries/sections
+         :let [langs (filter #(contains? (entries/visible-sections content-dir %) section)
+                             i18n/languages)]
+         :when (seq langs)]
+     {:path (str "/" (name section)) :langs langs})
+   (for [section entries/sections
+         [slug langs] (entries/entry-languages content-dir section)]
+     {:path (str "/" (name section) "/" slug) :langs langs})))
+
+(defn- text-route
+  "A GET route answering `(body)` with `content-type`, built on every request so
+  content edits show at once."
+  [content-type body]
+  {:get (fn [_] (-> (response/response (body))
+                    (response/content-type content-type)))})
+
 (defn routes [config contact translations about]
   (into [["/" (redirect-to "/home")]
          ["/de" (redirect-to "/de/home")]
          ["/de/" (redirect-to "/de/home")]
          ["/health" {:get (fn [_] (-> (response/response "ok")
-                                      (response/content-type "text/plain")))}]]
+                                      (response/content-type "text/plain")))}]
+         ["/robots.txt" (text-route "text/plain; charset=utf-8" sitemap/robots-txt)]
+         ["/sitemap.xml" (text-route "application/xml; charset=utf-8"
+                                     #(sitemap/render (sitemap-pages config)))]]
         (mapcat (fn [lang]
                   (language-routes config contact {:lang lang
                                                    :text (get translations lang)
