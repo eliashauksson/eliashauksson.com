@@ -81,6 +81,15 @@ status="$(request "http://$host/home")"
   fail "port 80 answered $status instead of redirecting to HTTPS"
 pass "port 80 only redirects"
 
+# Each page has one address: www redirects to the canonical name.
+if [[ $host != www.* ]] && getent hosts "www.$host" >/dev/null; then
+  status="$(curl -sS --max-time 20 --resolve "www.$host:443:$address" \
+    -o /dev/null -D "$work/headers" -w '%{http_code}' "https://www.$host/home")"
+  [[ $status == 301 && "$(header location)" == "$url/home" ]] ||
+    fail "https://www.$host/home answered $status instead of redirecting to $url/home"
+  pass "www redirects to $host"
+fi
+
 # 52 is an empty reply (return 444), 35 a refused TLS handshake. A timeout or
 # a refused connection would prove nothing.
 code=0

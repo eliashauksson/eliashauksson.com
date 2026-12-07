@@ -86,7 +86,7 @@ The site runs on Ubuntu 26.04 as a jar behind Nginx, managed by systemd. The jar
 
 1. On the server you need a user of your own with `sudo` and your SSH key, not root: setup turns off password and root logins. If the server only gives you root: `adduser you && usermod -aG sudo you`, copy `/root/.ssh/authorized_keys` to `/home/you/.ssh/` (owned by `you`), and check that you can log in as `you`.
 2. Point the host name's DNS records at the server.
-3. `make server-setup HOST=you@server DOMAINS="example.com www.example.com"`. It prints a `certbot` command: run it on the server, then run `make server-setup` again to turn on HTTPS. The first domain names the certificate. Keep your SSH session open until a second one works.
+3. `make server-setup HOST=you@server DOMAINS="example.com www.example.com"`. It prints a `certbot` command: run it on the server, then run `make server-setup` again to turn on HTTPS. The first domain is the canonical one: it names the certificate, and the others (`www`) redirect to it. Keep your SSH session open until a second one works.
 4. On the server, fill in `sudo nano /etc/site/site.env`. Make every secret new (`openssl rand -hex 24` for the admin password, `make totp-secret` on your machine for the code secret, an app-specific SMTP token). Leave both admin values empty to keep `/admin` off.
 5. `make push-content HOST=you@server` copies `content/` and `static/img/` there (`SRC=<dir>` takes them from another directory).
 6. `make deploy HOST=you@server`

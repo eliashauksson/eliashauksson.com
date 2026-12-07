@@ -24,6 +24,13 @@ The rewrite is finished and merged into `master`. Production (eliashauksson.com)
 | 8b | Rehearsal on the new server under a temporary name | ✅ done |
 | 8c | Before the switch: dependency check, certificate (Flask's content and URL comparison dropped) | ✅ done |
 | 8d | Switch DNS, check live, merge to `master` | ✅ done |
+| 9 | Search engines, in six parts: | 🚧 in progress |
+| 9a | `www` redirects to the canonical name (Nginx) | ✅ done |
+| 9b | Canonical link, `hreflang` alternates, meta descriptions | ⬜ |
+| 9c | Open Graph tags | ⬜ |
+| 9d | `robots.txt` and `sitemap.xml` | ⬜ |
+| 9e | Favicon | ⬜ |
+| 9f | Structured data (JSON-LD) on the home page | ⬜ |
 
 ### Deploying (step 8)
 
@@ -54,6 +61,7 @@ The app relies on these. `deploy/setup.sh`, `site.service` and `nginx/` implemen
 
 **Nginx**
 - TLS only: port 80 only redirects (and serves certificate renewal). `server_tokens off`.
+- One address per page: the first `DOMAINS` name is canonical (`@CANONICAL_HOST@`); port 80 and every other name (`www`) answer 301 to it, so search engines don't see each page twice. `check-live` tests the `www` redirect when `www` resolves.
 - A default server for unknown names and the bare IP that answers `return 444` (on 443 with `ssl_reject_handshake on`). Only the real host names are proxied.
 - `proxy_pass` to `127.0.0.1` with `proxy_set_header Host $host` (cross-site check) and `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for` (the app trusts the last entry; without it every visitor shares one rate limit). If another proxy or CDN is ever put in front, this has to be redone.
 - Keep request buffering on; set `client_header_timeout`, `client_body_timeout` and `send_timeout`.

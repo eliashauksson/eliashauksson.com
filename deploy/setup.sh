@@ -4,7 +4,8 @@
 #
 # Run from your machine with `make server-setup`, or on the server:
 #   sudo bash setup.sh --domains "example.com www.example.com" [--cert-name example.com]
-# The certificate name defaults to the first domain.
+# The first domain is the canonical one: the others redirect to it. The
+# certificate name defaults to it too.
 
 set -euo pipefail
 
@@ -121,6 +122,7 @@ section "Nginx"
 # Fills in the host names and installs a site config.
 render() {
   sed -e "s/@SERVER_NAMES@/${domain_list[*]}/g" -e "s/@CERT_NAME@/$cert_name/g" \
+    -e "s/@CANONICAL_HOST@/${domain_list[0]}/g" \
     "$SOURCE_DIR/nginx/$1" >"/etc/nginx/conf.d/$2"
   chmod 644 "/etc/nginx/conf.d/$2"
 }
