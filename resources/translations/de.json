@@ -7,16 +7,19 @@
   "nav_toggle": "Navigation umschalten",
   "nav_language": "Sprache",
 
-  "home_title": "Start",
+  "home_title": "Elektrotechnikstudent",
+  "home_description": "Elías Hauksson, Elektrotechnikstudent an der EPFL: Embedded Systems, Hardwareentwicklung und Leistungselektronik, dazu Trailrunning in den Bergen.",
   "home_intro": "Hallo, ich bin Elías, Elektrotechnikstudent an der EPFL.",
   "home_eyebrow": "— Fieschergletscher, vor Sonnenaufgang",
   "home_caption": "Auf dem Fieschergletscher vor Sonnenaufgang, aufgenommen während einer Skitour – Pixel 6",
 
   "about_title": "Über mich",
+  "about_description": "Über Elías Hauksson: Elektrotechnik an der EPFL, Embedded-Entwicklung im EPFL Rocket Team und bei EPFLoop, Ultratrails und Offiziersausbildung in der Schweizer Armee.",
   "about_intro": "Hallo, ich bin Elías,\nElektrotechnikstudent an der EPFL mit Interesse an Hardwareentwicklung, Embedded Systems und Power Electronics.",
   "about_label": "Profil",
 
   "contact_title": "Kontakt",
+  "contact_description": "Schreib Elías Hauksson eine Nachricht über das Kontaktformular oder vernetze dich auf LinkedIn und GitHub.",
   "contact_heading": "Kontakt",
   "contact_subtitle": "Schreib mir gerne eine Nachricht – ich melde mich so bald wie möglich. Du findest mich auch auf diesen Plattformen.",
 
@@ -35,6 +38,8 @@
 
   "projects_title": "Projekte",
   "logbook_title": "Logbuch",
+  "projects_description": "Technik- und Softwareprojekte von Elías Hauksson, von Embedded Systems und Elektronik bis zu selbst gehosteten Werkzeugen.",
+  "logbook_description": "Das Logbuch von Elías Hauksson: Notizen zu laufenden Arbeiten, Erkenntnisse aus der Technik und Zeit in den Bergen.",
   "project_empty": "Noch keine Projekte.",
   "logbook_empty": "Noch keine Logbucheinträge.",
   "published_on": "Veröffentlicht",

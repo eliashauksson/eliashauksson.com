@@ -2,6 +2,7 @@
   "The page shell shared by every public page: head, navbar, footer."
   (:require [clojure.string :as str]
             [eliashauksson.i18n :as i18n]
+            [eliashauksson.views.seo :as seo]
             [hiccup2.core :as h]))
 
 (def site-name "Elías Hauksson")
@@ -69,7 +70,9 @@
   - `:nav-sections` set of content sections to link in the navbar.
   - `:path`         language-independent path of this page, e.g. \"/home\"; the
                     language switcher links to it in each language.
-  - `:lang`, `:text` the page's language and its strings."
+  - `:lang`, `:text` the page's language and its strings.
+  - `:description`, `:alternate-langs`, `:indexable?` for search engines; see
+                    `seo/head-tags`."
   [{:keys [title current-page lang] :as opts} & content]
   (let [home? (= :home current-page)]
     (str "<!DOCTYPE html>\n"
@@ -79,6 +82,7 @@
             [:meta {:charset "UTF-8"}]
             [:meta {:name "viewport" :content "width=device-width, initial-scale=1"}]
             [:title site-name " - " title]
+            (seo/head-tags opts)
             [:link {:rel "stylesheet" :href "/static/css/style.css"}]]
            [:body {:class (when home? "home-page")}
             (navbar opts)

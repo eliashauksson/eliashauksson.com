@@ -16,6 +16,7 @@
 (defn render [{:keys [text] :as context}]
   (layout/page (assoc context
                       :title (i18n/t text :home_title)
+                      :description (i18n/t text :home_description)
                       :current-page :home
                       :path "/home")
                (hero text)))

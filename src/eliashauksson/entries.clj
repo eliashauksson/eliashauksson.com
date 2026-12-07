@@ -141,6 +141,16 @@
          (filter #(= slug (:slug %)))
          first)))
 
+(defn languages-with
+  "The languages that have an entry with `slug` in their own files, so not
+  through the fallback to the default language."
+  [content-dir section slug]
+  (let [slug (clean-slug slug)]
+    (into #{}
+          (filter (fn [lang]
+                    (some #(= slug (:slug %)) (read-section content-dir section lang))))
+          i18n/languages)))
+
 (defn visible-sections
   "The sections that have something to list in `lang`."
   [content-dir lang]

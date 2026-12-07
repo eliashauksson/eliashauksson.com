@@ -55,7 +55,13 @@
   [{:keys [content-dir]} section render context extras]
   (fn [{{:keys [slug]} :path-params}]
     (if-let [entry (entries/find-entry content-dir section (:lang context) slug)]
-      (html (render (merge context {:entry entry} (extras entry))))
+      (html (render (merge context
+                           {:entry entry
+                            ;; A page that fell back to English is a copy of the
+                            ;; English one: search engines get pointed there.
+                            :alternate-langs (entries/languages-with
+                                              content-dir section (:slug entry))}
+                           (extras entry))))
       (error-response context 404))))
 
 (defn- related-project [{:keys [content-dir]} lang {slug :related-project}]

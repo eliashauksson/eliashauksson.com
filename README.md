@@ -56,7 +56,7 @@ All fields are optional. Each is a plain `key: value` line (not YAML).
 | `title` | Default: derived from the slug |
 | `slug` | URL name; default: the file name (the editor gives new entries one made from the title) |
 | `date` | `YYYY-MM-DD`, lists are newest first |
-| `summary` | Shown in lists and above the text |
+| `summary` | Shown in lists and above the text; also the description search engines show |
 | `tags` | Comma-separated |
 | `status` | Projects only, e.g. `in-progress` |
 | `cover_image` | Projects only, an image path or http(s) URL |

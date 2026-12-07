@@ -54,6 +54,7 @@
   [{:keys [text] :as context} {:keys [status error] :as outcome}]
   (layout/page (assoc context
                       :title (i18n/t text :contact_title)
+                      :description (i18n/t text :contact_description)
                       :current-page :contact
                       :path "/contact")
                [:section.contact

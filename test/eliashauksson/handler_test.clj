@@ -285,3 +285,26 @@
 (deftest head-doesnt-reach-post-only-routes
   (let [admin (handler/app (assoc config :admin-password "pw"))]
     (is (= 404 (:status (admin (mock/request :head "/admin/logout")))))))
+
+(defn- canonical [path]
+  (second (re-find #"<link href=\"([^\"]+)\" rel=\"canonical\""
+                   (body-str (get-path path)))))
+
+(deftest pages-name-their-canonical-address
+  (is (= "https://eliashauksson.com/home" (canonical "/home")))
+  (is (= "https://eliashauksson.com/de/projects" (canonical "/de/projects")))
+  (is (= "https://eliashauksson.com/de/projects/alpha" (canonical "/de/projects/Alpha")))
+  (is (= "https://eliashauksson.com/contact" (canonical "/contact?x=1"))))
+
+(deftest a-german-page-that-fell-back-points-to-english
+  (let [body (body-str (get-path "/de/projects/undated"))]
+    (is (= "https://eliashauksson.com/projects/undated" (canonical "/de/projects/undated")))
+    (is (not (str/includes? body "hreflang=\"x-default\"")))))
+
+(deftest error-pages-have-no-canonical
+  (is (nil? (canonical "/does-not-exist"))))
+
+(deftest pages-have-a-description
+  (is (str/includes? (body-str (get-path "/de/about")) "<meta content=\"Über Elías Hauksson"))
+  (is (re-find #"<meta content=\"[^\"]+\" name=\"description\""
+               (body-str (get-path "/projects/alpha")))))

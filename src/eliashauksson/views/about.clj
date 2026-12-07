@@ -18,6 +18,7 @@
 (defn render [{:keys [text about-md] :as context}]
   (layout/page (assoc context
                       :title (i18n/t text :about_title)
+                      :description (i18n/t text :about_description)
                       :current-page :about
                       :path "/about")
                (profile text about-md)))

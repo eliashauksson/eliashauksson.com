@@ -105,3 +105,9 @@
 (deftest unknown-section-or-language-throws
   (is (thrown? clojure.lang.ExceptionInfo (entries/list-entries fixtures :blog :en)))
   (is (thrown? clojure.lang.ExceptionInfo (entries/list-entries fixtures :projects :fr))))
+
+(deftest languages-with-counts-only-own-files
+  (is (= #{:en :de} (entries/languages-with fixtures :projects "alpha")))
+  (is (= #{:en} (entries/languages-with fixtures :projects "Undated")))
+  (is (= #{} (entries/languages-with fixtures :projects "secret")))
+  (is (= #{} (entries/languages-with fixtures :projects "nothing"))))

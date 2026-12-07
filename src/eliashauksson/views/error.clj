@@ -10,6 +10,8 @@
                  (i18n/t text (keyword (str "error_" status "_" (name part)))))]
     (layout/page (assoc context
                         :title (string :title)
+                        ;; A failed URL is no page of its own.
+                        :indexable? false
                         ;; The failed URL may not exist in any language, so the
                         ;; language switcher goes home.
                         :path "/home")

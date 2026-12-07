@@ -10,6 +10,7 @@
   (let [title (i18n/t text :projects_title)]
     (layout/page (assoc context
                         :title title
+                        :description (i18n/t text :projects_description)
                         :current-page :projects
                         :path "/projects")
                  (shared/index {:title title
@@ -30,6 +31,7 @@
     (layout/page
      (assoc context
             :title title
+            :description (:summary entry)
             :current-page :projects
             :path (str "/projects/" slug))
      (shared/detail {:back-url (i18n/path lang "/projects")
