@@ -2,10 +2,9 @@
   "The page shell shared by every public page: head, navbar, footer."
   (:require [clojure.string :as str]
             [eliashauksson.i18n :as i18n]
+            [eliashauksson.site :as site]
             [eliashauksson.views.seo :as seo]
             [hiccup2.core :as h]))
-
-(def site-name "Elías Hauksson")
 
 (def nav-items
   "Navbar entries, in display order. New pages are added here as they are ported.
@@ -57,7 +56,7 @@
 (def footer
   [:footer.site-footer
    [:div.site-footer__inner
-    [:span "© 2026 " site-name]
+    [:span "© 2026 " site/site-name]
     [:span "eliashauksson.com"]]])
 
 (defn page
@@ -71,18 +70,19 @@
   - `:path`         language-independent path of this page, e.g. \"/home\"; the
                     language switcher links to it in each language.
   - `:lang`, `:text` the page's language and its strings.
-  - `:description`, `:alternate-langs`, `:indexable?` for search engines; see
-                    `seo/head-tags`."
+  - `:description`, `:alternate-langs`, `:indexable?`, `:og-type`, `:image`
+                    for search engines and link previews; see `seo/head-tags`."
   [{:keys [title current-page lang] :as opts} & content]
-  (let [home? (= :home current-page)]
+  (let [home? (= :home current-page)
+        full-title (str site/site-name " - " title)]
     (str "<!DOCTYPE html>\n"
          (h/html
           [:html {:lang (name lang)}
            [:head
             [:meta {:charset "UTF-8"}]
             [:meta {:name "viewport" :content "width=device-width, initial-scale=1"}]
-            [:title site-name " - " title]
-            (seo/head-tags opts)
+            [:title full-title]
+            (seo/head-tags (assoc opts :full-title full-title))
             [:link {:rel "stylesheet" :href "/static/css/style.css"}]]
            [:body {:class (when home? "home-page")}
             (navbar opts)

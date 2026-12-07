@@ -59,7 +59,7 @@ All fields are optional. Each is a plain `key: value` line (not YAML).
 | `summary` | Shown in lists and above the text; also the description search engines show |
 | `tags` | Comma-separated |
 | `status` | Projects only, e.g. `in-progress` |
-| `cover_image` | Projects only, an image path or http(s) URL |
+| `cover_image` | Projects only, an image path or http(s) URL; also the picture in link previews |
 | `links` | Projects only, buttons under the title: `Label \| url, Label \| url` (no commas inside either) |
 | `related_project` | Logbook only, the slug of a project |
 | `draft` | `true` hides the entry |

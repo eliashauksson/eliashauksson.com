@@ -32,6 +32,11 @@
      (assoc context
             :title title
             :description (:summary entry)
+            :og-type "article"
+            ;; Previews skip it when it isn't safe here either.
+            :image (when (and cover-image
+                              (markdown/safe-url? cover-image markdown/image-schemes))
+                     cover-image)
             :current-page :projects
             :path (str "/projects/" slug))
      (shared/detail {:back-url (i18n/path lang "/projects")

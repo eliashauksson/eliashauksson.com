@@ -308,3 +308,13 @@
   (is (str/includes? (body-str (get-path "/de/about")) "<meta content=\"Über Elías Hauksson"))
   (is (re-find #"<meta content=\"[^\"]+\" name=\"description\""
                (body-str (get-path "/projects/alpha")))))
+
+(deftest projects-preview-their-cover-image
+  (is (str/includes? (body-str (get-path "/projects/alpha"))
+                     "content=\"https://eliashauksson.com/static/img/test.svg\" property=\"og:image\""))
+  (is (str/includes? (body-str (get-path "/projects/alpha"))
+                     "content=\"article\" property=\"og:type\"")))
+
+(deftest the-default-preview-image-is-served
+  (let [response (get-path "/static/images/og-default.jpg")]
+    (is (= 200 (:status response)))))

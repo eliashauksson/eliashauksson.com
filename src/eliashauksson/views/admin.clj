@@ -2,7 +2,7 @@
   "The admin pages. They are English only and have their own page shell, without
   the public navbar."
   (:require [eliashauksson.i18n :as i18n]
-            [eliashauksson.views.layout :as layout]
+            [eliashauksson.site :as site]
             [hiccup2.core :as h]))
 
 (def ^:private latest-count 6)
@@ -20,7 +20,7 @@
           [:meta {:charset "UTF-8"}]
           [:meta {:name "viewport" :content "width=device-width, initial-scale=1"}]
           [:meta {:name "robots" :content "noindex, nofollow"}]
-          [:title layout/site-name " - " title]
+          [:title site/site-name " - " title]
           [:link {:rel "stylesheet" :href "/static/css/style.css"}]]
          [:body
           [:main.container content]

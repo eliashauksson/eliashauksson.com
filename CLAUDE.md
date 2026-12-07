@@ -27,7 +27,7 @@ The rewrite is finished and merged into `master`. Production (eliashauksson.com)
 | 9 | Search engines, in six parts: | 🚧 in progress |
 | 9a | `www` redirects to the canonical name (Nginx) | ✅ done |
 | 9b | Canonical link, `hreflang` alternates, meta descriptions | ✅ done |
-| 9c | Open Graph tags | ⬜ |
+| 9c | Open Graph tags | ✅ done |
 | 9d | `robots.txt` and `sitemap.xml` | ⬜ |
 | 9e | Favicon | ⬜ |
 | 9f | Structured data (JSON-LD) on the home page | ⬜ |
@@ -115,7 +115,7 @@ Makefile            all workflow commands
 src/eliashauksson/
   main.clj          -main, start-server
   config.clj        env vars → config map (`from-env` is pure), startup checks
-  site.clj          the public address (`base-url`) for canonical links, sitemap and previews
+  site.clj          the public address (`base-url`) for canonical links, sitemap and previews; `site-name`
   handler.clj       Reitit routes, static resources, 404 and 500 responses
   i18n.clj          languages, localized paths, translation loading and lookup
   content.clj       Markdown page text per language (English fallback)
@@ -146,7 +146,7 @@ src/eliashauksson/
   mail.clj          builds and sends the contact mail over SMTP
   text.clj          cleaning untrusted strings (trim, whitespace, invisible characters)
   views/layout.clj  page shell: head, navbar (`nav-items`), footer
-  views/seo.clj     head tags for search engines: description, canonical, `hreflang` alternates
+  views/seo.clj     head tags for search engines and link previews: description, canonical, `hreflang` alternates, Open Graph
   views/home.clj    home hero
   views/about.clj   about page: intro headline + profile text
   views/contact.clj contact form and profile links
@@ -207,7 +207,7 @@ make server-setup deploy rollback push-content pull-content check-live  # the se
 - `upload-endpoint` parses multipart forms into memory and copies the text fields into `:form-params`, so `protected` and the "only `:form-params`" rule work unchanged; the file stays in `:multipart-params`. Ring's `:max-file-count` counts every part, text fields included.
 - The editor is writing-first: a sticky bar (buttons tied to the form with `form="entry-form"`, Save first so Enter saves), title and body, then the rest in `<details>`. The form is `display: contents` and a CSS grid places its parts: details and images in a sidebar from 1100px, one column below. The image picker is outside the form (inside it, Enter in the filter would save). Without the script it lists read-only Markdown snippets; `client/media_picker` adds the filter (`media_search.cljc`), Insert and Copy. Insert dispatches `input`, which the live preview listens for. The media page works entirely without JavaScript.
 - Error pages (`views/error.clj`) use the normal layout and `error_<status>_*` strings. Outside a language route the language comes from the URL prefix (`i18n/lang-of-path`). `middleware/wrap-exceptions` logs anything thrown to stderr, answers with the 500 page (no details in the body) and falls back to plain text if that page fails too. It sits inside the security headers wrapper.
-- Public pages tell search engines one address per page (`views/seo`, through `layout/page`): a canonical link on `site/base-url` (a constant; never with a query string) and `hreflang` alternates with `x-default` (English). Detail pages pass `:alternate-langs` from `entries/languages-with` (the languages with a file of their own), so a German page that fell back to English names the English one as canonical and lists no alternates; lists and fixed pages exist in every language. Error pages pass `:indexable? false`. The meta description comes from the `<page>_description` strings, or an entry's `summary` (none without one).
+- Public pages tell search engines one address per page (`views/seo`, through `layout/page`): a canonical link on `site/base-url` (a constant; never with a query string) and `hreflang` alternates with `x-default` (English). Detail pages pass `:alternate-langs` from `entries/languages-with` (the languages with a file of their own), so a German page that fell back to English names the English one as canonical and lists no alternates; lists and fixed pages exist in every language. Error pages pass `:indexable? false`. The meta description comes from the `<page>_description` strings, or an entry's `summary` (none without one). Indexable pages also get Open Graph tags for link previews: `og:url` is the canonical, entries are `article`, and the image is a project's `cover_image` (only a site path or http(s) URL, made absolute) or else `public/images/og-default.jpg` (1200×630, cropped from the hero without metadata).
 - Every route is added once per language (`i18n/path`: English unprefixed, German under `/de`); fixed pages are listed in `handler/pages`. Views receive `{:lang :text :about-md :nav-sections}`, plus `:entries` (lists) or `:entry` (details, logbook also `:related-project`). The handler does the file reading; views stay pure. look strings up with `i18n/t`, which throws on a missing key.
 - `handler/app` loads translations and page text (`resources/content/`) once, and fails if the languages' key sets differ, English page text is missing or the content directory doesn't exist. The REPL dev server rebuilds the handler per request, so page text edits show on reload; the jar needs a rebuild.
 - The contact form works without JavaScript. `contact_handler/submit` runs, in this order, and the first failure decides: body over 64 KB (413), cross-site (403), per-client limit of 2/min and 5/hour (429), then `contact/check` (honeypot, required fields, email, token valid and younger than 24 h, at least 3 s old, `spam/structural-reason`), token unused, global cap of 20/hour and 50/day (429), send. Spam is answered with the same `contact_send_error` as a failed send. A re-rendered form gets a new token that keeps the original load time (as in Flask), except after an expired or replayed one. `handler/app` needs `:secret-key`; `:clock` and `:send-mail` replace the real ones in tests.

@@ -5,7 +5,8 @@
             [hiccup2.core :as h]))
 
 (defn- tags [opts]
-  (str (h/html (seq (seo/head-tags (merge {:lang :en :path "/about"} opts))))))
+  (str (h/html (seq (seo/head-tags (merge {:lang :en :path "/about" :full-title "Site - About"}
+                                          opts))))))
 
 (deftest canonical-is-the-page-in-its-own-language
   (is (str/includes? (tags {}) "<link href=\"https://eliashauksson.com/about\" rel=\"canonical\""))
@@ -37,3 +38,35 @@
   (let [html (tags {:indexable? false :description nil})]
     (is (not (str/includes? html "canonical")))
     (is (not (str/includes? html "alternate")))))
+
+(deftest previews-describe-the-page
+  (let [html (tags {:lang :de :description "Desc"})]
+    (is (str/includes? html "content=\"website\" property=\"og:type\""))
+    (is (str/includes? html "content=\"Site - About\" property=\"og:title\""))
+    (is (str/includes? html "content=\"https://eliashauksson.com/de/about\" property=\"og:url\""))
+    (is (str/includes? html "content=\"Desc\" property=\"og:description\""))
+    (is (str/includes? html "content=\"de_CH\" property=\"og:locale\""))
+    (is (str/includes? html "content=\"en_US\" property=\"og:locale:alternate\""))
+    (is (str/includes? html "content=\"summary_large_image\" name=\"twitter:card\""))))
+
+(deftest previews-use-the-default-image-with-its-size
+  (let [html (tags {})]
+    (is (str/includes? html "content=\"https://eliashauksson.com/static/images/og-default.jpg\" property=\"og:image\""))
+    (is (str/includes? html "content=\"1200\" property=\"og:image:width\""))))
+
+(deftest a-page-image-becomes-absolute
+  (let [html (tags {:image "/static/img/p/cover.png" :og-type "article"})]
+    (is (str/includes? html "content=\"https://eliashauksson.com/static/img/p/cover.png\" property=\"og:image\""))
+    (is (str/includes? html "content=\"article\" property=\"og:type\""))
+    (is (not (str/includes? html "og:image:width")))))
+
+(deftest image-urls
+  (is (= "https://x.ch/a.png" (seo/image-url "https://x.ch/a.png")))
+  (testing "nothing that a preview fetched from elsewhere couldn't load"
+    (is (nil? (seo/image-url "cover.png")))
+    (is (nil? (seo/image-url "//evil.example/a.png")))
+    (is (nil? (seo/image-url "javascript:alert(1)")))
+    (is (nil? (seo/image-url nil)))))
+
+(deftest error-pages-get-no-preview
+  (is (not (str/includes? (tags {:indexable? false}) "og:"))))

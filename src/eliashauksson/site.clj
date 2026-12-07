@@ -6,6 +6,8 @@
 ;; development the tags point to production, which is harmless.
 (def base-url "https://eliashauksson.com")
 
+(def site-name "Elías Hauksson")
+
 (defn absolute-url
   "The public URL of a path that starts with \"/\"."
   [path]

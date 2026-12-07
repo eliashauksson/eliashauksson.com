@@ -1,6 +1,6 @@
 (ns eliashauksson.views.seo
   "Head tags that tell search engines what a page is and where its versions in
-  other languages are."
+  other languages are, and give shared links a preview card (Open Graph)."
   (:require [eliashauksson.i18n :as i18n]
             [eliashauksson.site :as site]))
 
@@ -34,15 +34,59 @@
        [[:link {:rel "alternate" :hreflang "x-default"
                 :href (page-url i18n/default-lang path)}]]))))
 
+(def default-image
+  "The preview for pages without an image of their own, cropped to the size
+  link previews use."
+  {:path "/static/images/og-default.jpg" :width 1200 :height 630})
+
+(def ^:private og-locales {:en "en_US" :de "de_CH"})
+
+(defn image-url
+  "The absolute URL of a page image, or nil if it can't be one: previews are
+  fetched from elsewhere, so a relative path or another scheme won't do."
+  [url]
+  (cond
+    (nil? url) nil
+    ;; "//host/..." is protocol-relative, not a path on this site.
+    (re-find #"^/(?!/)" url) (site/absolute-url url)
+    (re-find #"^(?i)https?://" url) url))
+
+(defn- preview-image [image]
+  (if-let [url (image-url image)]
+    [[:meta {:property "og:image" :content url}]]
+    [[:meta {:property "og:image" :content (site/absolute-url (:path default-image))}]
+     [:meta {:property "og:image:width" :content (str (:width default-image))}]
+     [:meta {:property "og:image:height" :content (str (:height default-image))}]]))
+
+(defn- open-graph
+  [{:keys [lang full-title description alternate-langs og-type image] :as opts}]
+  (concat
+   [[:meta {:property "og:type" :content (or og-type "website")}]
+    [:meta {:property "og:site_name" :content site/site-name}]
+    [:meta {:property "og:title" :content full-title}]
+    [:meta {:property "og:url" :content (canonical-url opts)}]
+    [:meta {:property "og:locale" :content (og-locales lang)}]]
+   (for [other (page-langs alternate-langs)
+         :when (not= other lang)]
+     [:meta {:property "og:locale:alternate" :content (og-locales other)}])
+   (when description
+     [[:meta {:property "og:description" :content description}]])
+   (preview-image image)
+   [[:meta {:name "twitter:card" :content "summary_large_image"}]]))
+
 (defn head-tags
   "The meta description and, unless `:indexable?` is false (error pages), the
-  canonical link and the language alternates.
+  canonical link, the language alternates and the Open Graph tags.
 
   Options, as given to `layout/page`:
   - `:lang`, `:path`     the page's language and language-independent path
+  - `:full-title`        the `<title>` text, for previews
   - `:description`       left out when nil
   - `:alternate-langs`   the languages the page really exists in; all if nil
-  - `:indexable?`        defaults to true"
+  - `:indexable?`        defaults to true
+  - `:og-type`           \"article\" for entries; \"website\" if nil
+  - `:image`             the page's own preview image (a site path or an
+                         http(s) URL); the default image if nil or unusable"
   [{:keys [path description alternate-langs indexable?]
     :or {indexable? true}
     :as opts}]
@@ -50,5 +94,7 @@
    (when description
      [[:meta {:name "description" :content description}]])
    (when indexable?
-     (cons [:link {:rel "canonical" :href (canonical-url opts)}]
-           (alternates path (page-langs alternate-langs))))))
+     (concat
+      [[:link {:rel "canonical" :href (canonical-url opts)}]]
+      (alternates path (page-langs alternate-langs))
+      (open-graph opts)))))

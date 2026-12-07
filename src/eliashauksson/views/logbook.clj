@@ -38,6 +38,7 @@
      (assoc context
             :title title
             :description (:summary entry)
+            :og-type "article"
             :current-page :logbook
             :path (str "/logbook/" slug))
      (shared/detail {:back-url (i18n/path lang "/logbook")
