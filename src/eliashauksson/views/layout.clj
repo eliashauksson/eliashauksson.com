@@ -70,8 +70,9 @@
   - `:path`         language-independent path of this page, e.g. \"/home\"; the
                     language switcher links to it in each language.
   - `:lang`, `:text` the page's language and its strings.
-  - `:description`, `:alternate-langs`, `:indexable?`, `:og-type`, `:image`
-                    for search engines and link previews; see `seo/head-tags`."
+  - `:description`, `:alternate-langs`, `:indexable?`, `:og-type`, `:image`,
+    `:structured-data?` for search engines and link previews; see
+                    `seo/head-tags`."
   [{:keys [title current-page lang] :as opts} & content]
   (let [home? (= :home current-page)
         full-title (str site/site-name " - " title)]

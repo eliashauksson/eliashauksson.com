@@ -1,5 +1,6 @@
 (ns eliashauksson.views.seo-test
-  (:require [clojure.string :as str]
+  (:require [clojure.data.json :as json]
+            [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [eliashauksson.views.seo :as seo]
             [hiccup2.core :as h]))
@@ -70,3 +71,24 @@
 
 (deftest error-pages-get-no-preview
   (is (not (str/includes? (tags {:indexable? false}) "og:"))))
+
+(defn- json-ld [html]
+  (some-> (re-find #"<script type=\"application/ld\+json\">(.*?)</script>" html)
+          second
+          json/read-str))
+
+(deftest structured-data-names-the-person-and-the-site
+  (let [data (json-ld (tags {:structured-data? true}))
+        [website person] (get data "@graph")]
+    (is (= "WebSite" (get website "@type")))
+    (is (= "Person" (get person "@type")))
+    (is (= "Elías Hauksson" (get person "name")))
+    (is (some #{"https://github.com/eliashauksson"} (get person "sameAs")))))
+
+(deftest only-pages-that-ask-get-structured-data
+  (is (nil? (json-ld (tags {})))))
+
+(deftest a-value-cannot-close-the-script-element
+  (let [html (str (h/html (seo/json-ld-script {"name" "</script><b>"})))]
+    (is (not (str/includes? html "</script><b>")))
+    (is (= {"name" "</script><b>"} (json-ld html)))))

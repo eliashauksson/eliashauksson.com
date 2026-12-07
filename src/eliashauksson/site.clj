@@ -8,6 +8,13 @@
 
 (def site-name "Elías Hauksson")
 
+(def profiles
+  "Profiles elsewhere: linked on the contact page and named in the home page's
+  structured data."
+  [["LinkedIn" "https://www.linkedin.com/in/el%C3%ADas-hauksson-1939b31b8/"]
+   ["GitHub" "https://github.com/eliashauksson"]
+   ["Strava" "https://www.strava.com/athletes/39041574"]])
+
 (defn absolute-url
   "The public URL of a path that starts with \"/\"."
   [path]

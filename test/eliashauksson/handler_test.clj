@@ -348,3 +348,8 @@
                   "/static/images/apple-touch-icon.png"]]
       (is (str/includes? body (str "href=\"" path "\"")) path)
       (is (= 200 (:status (get-path path))) path))))
+
+(deftest only-the-home-page-has-structured-data
+  (is (str/includes? (body-str (get-path "/home")) "application/ld+json"))
+  (is (str/includes? (body-str (get-path "/de/home")) "application/ld+json"))
+  (is (not (str/includes? (body-str (get-path "/about")) "application/ld+json"))))

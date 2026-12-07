@@ -1,12 +1,8 @@
 (ns eliashauksson.views.contact
   "The contact page: the form and links to profiles elsewhere."
   (:require [eliashauksson.i18n :as i18n]
+            [eliashauksson.site :as site]
             [eliashauksson.views.layout :as layout]))
-
-(def socials
-  [["LinkedIn" "https://www.linkedin.com/in/el%C3%ADas-hauksson-1939b31b8/"]
-   ["GitHub" "https://github.com/eliashauksson"]
-   ["Strava" "https://www.strava.com/athletes/39041574"]])
 
 (def ^:private traps
   "Fields only bots fill in; see `eliashauksson.spam/trap-fields`."
@@ -43,7 +39,7 @@
   [:aside.contact__socials {:aria-label (i18n/t text :contact_social_links)}
    [:div.contact__elsewhere (i18n/t text :contact_elsewhere)]
    [:ul
-    (for [[label url] socials]
+    (for [[label url] site/profiles]
       [:li [:a {:href url :target "_blank" :rel "noopener"}
             [:span.social__label label]
             [:span.social__arrow "↗"]]])]])

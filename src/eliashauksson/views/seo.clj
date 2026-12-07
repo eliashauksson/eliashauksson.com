@@ -1,8 +1,11 @@
 (ns eliashauksson.views.seo
   "Head tags that tell search engines what a page is and where its versions in
   other languages are, and give shared links a preview card (Open Graph)."
-  (:require [eliashauksson.i18n :as i18n]
-            [eliashauksson.site :as site]))
+  (:require [clojure.data.json :as json]
+            [clojure.string :as str]
+            [eliashauksson.i18n :as i18n]
+            [eliashauksson.site :as site]
+            [hiccup2.core :as h]))
 
 (defn- page-url [lang path]
   (site/absolute-url (i18n/path lang path)))
@@ -74,6 +77,35 @@
    (preview-image image)
    [[:meta {:name "twitter:card" :content "summary_large_image"}]]))
 
+(def structured-data
+  "Who the site belongs to, for search engines (schema.org JSON-LD)."
+  (let [home (site/absolute-url "/")]
+    {"@context" "https://schema.org"
+     "@graph" [{"@type" "WebSite"
+                "@id" (str home "#website")
+                "name" site/site-name
+                "url" home
+                "inLanguage" (mapv name i18n/languages)
+                "publisher" {"@id" (str home "#person")}}
+               {"@type" "Person"
+                "@id" (str home "#person")
+                "name" site/site-name
+                "url" home
+                "jobTitle" "Electrical engineering student"
+                "affiliation" {"@type" "CollegeOrUniversity"
+                               "name" "EPFL"
+                               "url" "https://www.epfl.ch"}
+                "sameAs" (mapv second site/profiles)}]}))
+
+(defn json-ld-script
+  "`data` as a JSON-LD script element. Browsers never run this type, so the
+  CSP's script-src doesn't apply. It is raw HTML because Hiccup's escaping
+  would break the JSON; escaping every `<` keeps a value from closing the
+  element."
+  [data]
+  [:script {:type "application/ld+json"}
+   (h/raw (str/replace (json/write-str data) "<" "\\u003c"))])
+
 (defn head-tags
   "The meta description and, unless `:indexable?` is false (error pages), the
   canonical link, the language alternates and the Open Graph tags.
@@ -86,8 +118,9 @@
   - `:indexable?`        defaults to true
   - `:og-type`           \"article\" for entries; \"website\" if nil
   - `:image`             the page's own preview image (a site path or an
-                         http(s) URL); the default image if nil or unusable"
-  [{:keys [path description alternate-langs indexable?]
+                         http(s) URL); the default image if nil or unusable
+  - `:structured-data?`  adds `structured-data` (the home page)"
+  [{:keys [path description alternate-langs indexable? structured-data?]
     :or {indexable? true}
     :as opts}]
   (concat
@@ -97,4 +130,6 @@
      (concat
       [[:link {:rel "canonical" :href (canonical-url opts)}]]
       (alternates path (page-langs alternate-langs))
-      (open-graph opts)))))
+      (open-graph opts)
+      (when structured-data?
+        [(json-ld-script structured-data)])))))
