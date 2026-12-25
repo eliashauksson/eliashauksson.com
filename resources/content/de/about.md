@@ -1,11 +1,17 @@
-Mein Interesse an Technik begann früh: Mit etwa zwölf Jahren begann ich, eigene Spiele mit Python und Pygame zu programmieren. Was als kleines Hobby begann, entwickelte sich mit der Zeit zu einer Begeisterung für Technik, Elektronik und die Verbindung von Hard- und Software.
+## Technik
 
-Während meines Studiums der Elektrotechnik an der EPFL verlagerte sich dieser Fokus zunehmend auf Hardwareentwicklung und eingebettete Systeme. Neben dem Studium arbeitete ich an verschiedenen Projekten – von Leiterplattenentwicklung und Embedded Programming im EPFL Rocket Team bis hin zur Entwicklung von Elektronik und Power-Systemen bei EPFLoop, dem Hyperloop-Team der EPFL.
+Mit etwa zwölf Jahren programmierte ich meine ersten eigenen Spiele in Python mit Pygame. So kam ich zur Elektronik und im Studium zur Hardware. Meinen Bachelor in Elektrotechnik habe ich an der EPFL abgeschlossen. Besonders interessieren mich Hardwareentwicklung, Embedded Systems und Powerelektronik. Nach dem Militärdienst und einer langen Bikepacking-Tour beginne ich an der EPFL den Master, ebenfalls in Elektrotechnik.
 
-Auch ausserhalb der Universität konnte ich praktische Erfahrung sammeln – unter anderem in Projekten im Bereich KI-gestützter Navigation sowie in der Entwicklung von Hardware-Testsystemen und Softwarewerkzeugen.
+## Projekte
 
-Neben der Technik verbringe ich einen grossen Teil meiner Freizeit in den Bergen. Trailrunning, Bergsteigen, Klettern und Radfahren sind für mich mehr als Sport – sie sind eine Möglichkeit, Ausdauer, Fokus und langfristiges Denken zu trainieren. Zu meinen bisherigen Herausforderungen zählen unter anderem der Eiger Ultra Trail E51 sowie der Laugavegur Ultra Marathon in Island.
+- EPFLoop ist das Hyperloop-Team der EPFL, in dem ich hauptsächlich am Motherboard arbeitete.
+- [Garmin Coach](/de/projects/garmin-coach) ist mein selbst gehostetes Open-Source-Trainingsdashboard für Garmin-Daten, bei dem Claude Trainingspläne entwirft, die ich annehme oder ablehne.
+- [Landmotun](https://github.com/eliashauksson/landmotun) ist ein Landschaftssimulator in C++, an dem ich noch arbeite: Über Hunderttausende von simulierten Jahren schneiden Flüsse Täler ein und Seen füllen sich mit Sediment.
 
-Zurzeit leiste ich meinen Militärdienst in der Schweizer Armee und befinde mich am Abschluss der Offiziersausbildung. Die Zeit im Militär hat mir viel über Führung, Teamarbeit und das Treffen von Entscheidungen unter Druck vermittelt – besonders in anspruchsvollen und unsicheren Situationen.
+## Militärdienst
 
-Für mich haben Technik, Ausdauersport und Militärdienst einen gemeinsamen Kern: schwierige Probleme auch unter nicht idealen Bedingungen ruhig und strukturiert zu lösen. Ob beim Entwickeln technischer Systeme, in den Bergen oder in Führungsverantwortung – Zuverlässigkeit, Vorbereitung und durchdachte Entscheidungen sind Werte, die mich prägen.
+Bis Ende April 2027 diene ich als Offizier bei der Katastrophenhilfe der Schweizer Armee. Ich leiste meinen Dienst als Durchdiener. Angefangen habe ich als Rettungssoldat, danach folgten die Ausbildung zum Unteroffizier und die zum Offizier. Im Dienst habe ich viel über Führung, Teamarbeit und das Treffen von Entscheidungen unter Druck gelernt.
+
+## Berge
+
+Meine Freizeit verbringe ich meist in den Bergen beim Trailrunning, Klettern, Bergsteigen und Velofahren oder auf Skitouren. Den Eiger Ultra Trail E51 und den Laugavegur Ultra Marathon in Island bin ich bereits gelaufen. Das Foto auf der Startseite entstand vor Sonnenaufgang während einer Skitour auf dem Fieschergletscher. Nach dem Militärdienst plane ich eine drei- bis viermonatige Bikepacking-Tour von Portugal ans Nordkap.

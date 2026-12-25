@@ -5,8 +5,8 @@
 
 (deftest loads-each-language
   (let [about (content/load-localized "about.md")]
-    (is (str/includes? (:en about) "electrical engineer"))
-    (is (str/includes? (:de about) "Technik"))))
+    (is (str/includes? (:en about) "Hyperloop team"))
+    (is (str/includes? (:de about) "Hyperloop-Team"))))
 
 (deftest missing-language-falls-back-to-english
   (is (= {:en "hello" :de "hello"}
