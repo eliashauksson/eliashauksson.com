@@ -53,9 +53,19 @@ fingerprint() {
 # The make targets to run. None reads what another one writes.
 checks=(fmt-check lint test-clj test-cljs)
 failed=()
+pids=() # the checks that are running
+# When this script is interrupted or times out, the checks end with it. The next
+# run would otherwise start beside them, as only this script holds the lock.
+end_checks() {
+    [ ${#pids[@]} -eq 0 ] && return
+    kill "${pids[@]}" 2>/dev/null # timeout passes it on to all that make has started
+    wait "${pids[@]}" 2>/dev/null
+}
+trap end_checks EXIT
+trap 'exit 1' INT TERM HUP
 # Runs them side by side, each with a log of its own, and joins the logs in $log.
 run_checks() {
-    local check pids=()
+    local check i
     for check in "${checks[@]}"; do
         timeout -k 10 900 make --no-print-directory "$check" >"$log_dir/$check.log" 2>&1 &
         pids+=($!)
@@ -63,6 +73,7 @@ run_checks() {
     for i in "${!checks[@]}"; do
         wait "${pids[$i]}" || failed+=("${checks[$i]}")
     done
+    pids=()
     for check in "${checks[@]}"; do
         echo "=== make $check"
         cat "$log_dir/$check.log"

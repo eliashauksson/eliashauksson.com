@@ -1,6 +1,6 @@
 # Working on eliashauksson.com
 
-Personal website of Elías Hauksson in Clojure with small ClojureScript scripts, live at eliashauksson.com. The old Flask site is tagged `flask-final`.
+Personal website of Elías Hauksson in Clojure with small ClojureScript scripts, live at eliashauksson.com. The old Flask site: tag `flask-final`.
 
 **The repository is public.** Never put secrets, or drafts and images from the server, in a commit or Codex task. The server has the real content; `content/` and `static/img/` are for development.
 
@@ -53,7 +53,7 @@ If a script fails later (expiry, exhausted quota), go on without Codex in the sa
 ## This project
 
 - **Read too:** the groups of `docs/architecture.md` for the code you change, and `docs/server.md` before you touch `deploy/`.
-- **Build and test:** `make fmt-check lint test`, which the stop hook runs side by side. If browser code or dependencies changed, also `make build`. CI and `make deploy` run all of it (`make ci`). More: `make help`.
+- **Build and test:** `make fmt-check lint test`, which the stop hook runs side by side. Before merging a code change, also `make build`, never beside the hook: it deletes `target/`. CI runs both (`make ci`). More: `make help`.
 - **Stop hook's log:** `out/stop-hook/claude-stop-hook.log`
 - **Program code:** `src resources/public/css deploy`
 - **Reviewed at `high`:** admin login, sessions and codes; files and images the admin writes; the contact form, `spam` and rate limits; `middleware`; `markdown`; `deploy/`
@@ -61,9 +61,9 @@ If a script fails later (expiry, exhausted quota), go on without Codex in the sa
 - **Config files:** `.env.example`, `deploy/site.env.example`
 - **Interface text:** `resources/translations/en.json` and `de.json`; the admin is English only, in its views. Codex doesn't write `content/` or `resources/content/`.
 - **Docs:** new namespaces go into the layout in `docs/architecture.md`.
-- **README pictures:** none, so check 8's picture rules don't apply.
+- **README pictures:** none, so skip check 8's picture rules.
 - **A look:** `make run`, then the page on http://127.0.0.1:3000. After changing DOM code, check this release build in a browser: the Node tests use a fake DOM.
-- **Remote:** `origin`; `main` is pushed. Deploys and server work are asked for separately; the user runs what needs `sudo`.
+- **Remote:** `origin`; `main` is pushed. Deploys and server work only when asked; the user runs what needs `sudo`.
 - **Heavy jobs** (the stop hook, `make build`, the Codex scripts' tests): never more than two.
 
 ## As the project grows
