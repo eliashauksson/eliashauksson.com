@@ -28,11 +28,11 @@
 (defn- show! [element]
   (set! (.-hidden element) false))
 
-(defn- insert! [textarea snippet]
-  (let [{:keys [value cursor]} (insert-snippet (.-value textarea)
-                                               (.-selectionStart textarea)
-                                               (.-selectionEnd textarea)
-                                               snippet)]
+(defn insert!
+  "Puts `snippet` on its own line in place of the textarea's selection."
+  [textarea snippet]
+  (let [{:keys [value cursor]} (text-edit/on-selection
+                                textarea #(insert-snippet %1 %2 %3 snippet))]
     (text-edit/apply! textarea {:value value :start cursor :end cursor})))
 
 (defn- filter! [picker query]

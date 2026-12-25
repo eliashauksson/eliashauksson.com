@@ -1,7 +1,7 @@
 (ns eliashauksson.mail
   "Sends contact form messages over SMTP."
-  (:require [clojure.stacktrace :as stacktrace]
-            [clojure.string :as str]
+  (:require [clojure.string :as str]
+            [eliashauksson.log :as log]
             [eliashauksson.text :as text])
   (:import (jakarta.mail Message$RecipientType Session Transport)
            (jakarta.mail.internet AddressException InternetAddress MimeMessage)
@@ -86,25 +86,17 @@
       (.connect transport server (int port) (when auth? username) (when auth? password))
       (.sendMessage transport mime (.getAllRecipients mime)))))
 
-(defn- log-error [& parts]
-  (binding [*out* *err*]
-    (apply println parts)
-    (flush)))
-
 (defn send!
   "Sends the form's message. Returns true on success; logs why it didn't work
   otherwise, and never throws."
   [mail-config form]
   (if-let [missing (seq (missing-settings mail-config))]
-    (do (log-error "Mail not sent, missing settings:" (str/join ", " missing))
+    (do (log/line "Mail not sent, missing settings:" (str/join ", " missing))
         false)
     (try
       (deliver! mail-config (contact-message mail-config form))
       true
       ;; Throwable, so a broken package (NoClassDefFoundError) is logged too.
       (catch Throwable error
-        (log-error "Mail not sent")
-        (binding [*out* *err*]
-          (stacktrace/print-cause-trace error)
-          (flush))
+        (log/failure error "Mail not sent")
         false))))

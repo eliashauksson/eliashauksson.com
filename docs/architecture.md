@@ -46,8 +46,10 @@ src/eliashauksson/
   entries.clj       projects + logbook entries: read, filter drafts, sort, fall back
   frontmatter.clj   splits a content file into metadata and Markdown body
   markdown.cljc     Markdown → Hiccup data, shared by server and browser
-  slug.cljc         title → slug for new entries, shared by server and browser
+  slug.cljc         title → slug for new entries, shared by server and browser; `pattern`, the rule for slugs and image folders
   middleware.clj    security headers (CSP, nosniff, X-Frame-Options, HSTS in prod), exception catching, HEAD, body size limit and broken bodies
+  responses.clj     HTML and plain text responses, shared by the handlers
+  log.clj           writes lines and stack traces to stderr; the only code that does
   contact.clj       contact form validation (pure) and the spam log line
   contact_handler.clj  contact requests: rate limits, used tokens, sending, logging
   spam.clj          honeypot, length, repetition, entropy, disposable domain checks
@@ -61,9 +63,9 @@ src/eliashauksson/
   admin_entry.clj   content file ⇄ editor form, validation, file names (pure)
   admin_files.clj   lists, reads, writes and trashes content files; the only code that writes them
   admin_media.clj   media manager requests: list, search, upload, rename, trash
-  admin_image.clj   image names, folders, content types, upload and rename rules (pure)
+  admin_image.clj   image names, folders, upload and rename rules (pure)
   admin_media_files.clj  lists, saves, renames and trashes images; the only code that writes to `STATIC_DIR`
-  image_metadata.clj     removes metadata from uploaded images (JPEG, PNG, WebP, GIF), pure
+  image_metadata.clj     tells an uploaded image's type (JPEG, PNG, WebP, GIF) from its bytes and removes its metadata, pure
   media_search.cljc image search, shared by the media page and the editor's picker
   rate_limit.clj    in-memory moving-window limiter
   request.clj       client IP, rate limit key, cross-site check

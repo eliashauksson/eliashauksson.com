@@ -5,7 +5,9 @@
 
   Each format keeps only a list of known parts, so that a kind of metadata
   nobody thought of is dropped too. The one thing carried over is which way up
-  a photo is, rewritten as the only entry of a new Exif block."
+  a photo is, rewritten as the only entry of a new Exif block.
+
+  Also the one place that tells an image's type from its bytes (`image-type`)."
   (:import (java.io ByteArrayOutputStream)
            (java.util Arrays)
            (java.util.zip CRC32)))
@@ -328,21 +330,27 @@
         (broken!)))
     (.toByteArray out)))
 
-(defn- stripper [^bytes data]
+(defn image-type
+  "What the first bytes say the content is: :jpeg, :png, :gif, :webp or nil."
+  [^bytes data]
   (cond
-    (starts-with? data 0 "ÿØÿ") strip-jpeg
-    (starts-with? data 0 "\u0089PNG\r\n\u001a\n") strip-png
-    (or (starts-with? data 0 "GIF87a") (starts-with? data 0 "GIF89a")) strip-gif
-    (and (starts-with? data 0 "RIFF") (starts-with? data 8 "WEBP")) strip-webp))
+    (starts-with? data 0 "ÿØÿ") :jpeg
+    (starts-with? data 0 "\u0089PNG\r\n\u001a\n") :png
+    (or (starts-with? data 0 "GIF87a") (starts-with? data 0 "GIF89a")) :gif
+    (and (starts-with? data 0 "RIFF") (starts-with? data 8 "WEBP")) :webp))
 
 (defn strip
   "The image without its metadata, or nil if `data` isn't a complete JPEG, PNG,
   GIF or WebP."
   ^bytes [^bytes data]
-  (when-let [strip-format (stripper data)]
-    (try
-      (strip-format data)
-      (catch IndexOutOfBoundsException _ nil)
-      (catch clojure.lang.ExceptionInfo e
-        (when-not (::broken (ex-data e))
-          (throw e))))))
+  (try
+    (case (image-type data)
+      :jpeg (strip-jpeg data)
+      :png (strip-png data)
+      :gif (strip-gif data)
+      :webp (strip-webp data)
+      nil)
+    (catch IndexOutOfBoundsException _ nil)
+    (catch clojure.lang.ExceptionInfo e
+      (when-not (::broken (ex-data e))
+        (throw e)))))

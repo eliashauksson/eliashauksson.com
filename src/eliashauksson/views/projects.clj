@@ -20,23 +20,19 @@
                                 :meta-label :status}
                                entries))))
 
-(defn- cover [url]
-  (when (and url (markdown/safe-url? url markdown/image-schemes))
-    [:div.content-detail__figure [:img {:src url :alt ""}]]))
-
 (defn render-detail
   "One project's page. Needs `:entry` in the context."
   [{:keys [lang text entry] :as context}]
-  (let [{:keys [slug title status cover-image]} entry]
+  (let [{:keys [slug title status cover-image]} entry
+        image (when (and cover-image
+                         (markdown/safe-url? cover-image markdown/image-schemes))
+                cover-image)]
     (layout/page
      (assoc context
             :title title
             :description (:summary entry)
             :og-type "article"
-            ;; Previews skip it when it isn't safe here either.
-            :image (when (and cover-image
-                              (markdown/safe-url? cover-image markdown/image-schemes))
-                     cover-image)
+            :image image
             :current-page :projects
             :path (str "/projects/" slug))
      (shared/detail {:back-url (i18n/path lang "/projects")
@@ -46,5 +42,6 @@
                              [:span.content-detail__status
                               (shared/bracketed (i18n/t text :project_status) " · " status)])
                      :links (:links entry)
-                     :figure (cover cover-image)}
+                     :figure (when image
+                               [:div.content-detail__figure [:img {:src image :alt ""}]])}
                     entry))))

@@ -6,7 +6,7 @@
             [eliashauksson.image-metadata :as metadata]
             [eliashauksson.slug :as slug])
   (:import (java.text Normalizer Normalizer$Form)
-           (java.util Arrays Locale)))
+           (java.util Locale)))
 
 (def max-upload-bytes (* 5 1024 1024))
 
@@ -14,11 +14,7 @@
   "No SVG: opened in a browser, it can run scripts."
   ["jpg" "jpeg" "png" "webp" "gif"])
 
-(def folder-pattern
-  "A folder name, as a regular expression that HTML's `pattern` also takes."
-  "[a-z0-9]+(-[a-z0-9]+)*")
-
-(def ^:private folder-regex (re-pattern folder-pattern))
+(def ^:private folder-regex (re-pattern slug/pattern))
 
 (def ^:private name-regex
   (re-pattern (str "[a-z0-9][a-z0-9_.-]*\\.(" (str/join "|" extensions) ")")))
@@ -86,34 +82,12 @@
   (let [[stem ext] (split-extension file-name)]
     (str stem "-" n ext)))
 
-(defn- bytes-at?
-  "True if `content` holds the byte values `expected` from `offset` on."
-  [^bytes content offset expected]
-  (let [end (+ offset (count expected))]
-    (and (<= end (alength content))
-         (Arrays/equals (Arrays/copyOfRange content (int offset) (int end))
-                        (byte-array (map unchecked-byte expected))))))
-
-(defn- ascii [s]
-  (map int s))
-
-(defn image-type
-  "What the first bytes say the content is: :jpeg, :png, :gif, :webp or nil."
-  [content]
-  (cond
-    (bytes-at? content 0 [0xFF 0xD8 0xFF]) :jpeg
-    (bytes-at? content 0 [0x89 0x50 0x4E 0x47 0x0D 0x0A 0x1A 0x0A]) :png
-    (or (bytes-at? content 0 (ascii "GIF87a"))
-        (bytes-at? content 0 (ascii "GIF89a"))) :gif
-    (and (bytes-at? content 0 (ascii "RIFF"))
-         (bytes-at? content 8 (ascii "WEBP"))) :webp))
-
 (def ^:private extension-types
   {".jpg" :jpeg ".jpeg" :jpeg ".png" :png ".webp" :webp ".gif" :gif})
 
 (defn type-matches-name? [content file-name]
   (let [expected (extension-types (extension file-name))]
-    (and (some? expected) (= expected (image-type content)))))
+    (and (some? expected) (= expected (metadata/image-type content)))))
 
 (defn public-path [section folder file-name]
   (str "/static/img/" (name section) "/" folder "/" file-name))

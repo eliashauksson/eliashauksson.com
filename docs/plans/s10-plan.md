@@ -97,3 +97,13 @@ The flood test then no longer reaches the default cap of 10 000. It never checke
 New features, texts, dependency versions, `deploy/`, `tools/` and the workflow's files, other tests, reformatting, and everything under "Alternatives dropped".
 
 ## Execute notes
+- **Built as planned** by the `executor`, which had to stop for nothing. `handler/entry-list-handler` names an intermediate value (`found`) to keep the line short.
+- **The underline of `.error-page a`** now has the colour `currentColor` instead of `var(--ink)`. The link's colour is `var(--ink)`, so the computed styles are the same.
+- **From `/simplify`:**
+  - `entries/listed` holds the rule "own language, else the default language", which steps 1 and `list-entries` would otherwise both write out. Neither the parse counts nor the snapshots changed.
+  - `position` and `text-decoration` of the underlined links moved into the grouped rule.
+  - `strip` calls the format's function in the `case`, `log/failure` starts with `log/line`, and `views/projects.clj` has no `cover` function any more.
+  - `padding: 0` on `.home-hero__caption` went too. Step 8 doesn't name it, but it has no effect on a `div` either.
+- **From the reviews:** `.error-page a:focus-visible::after` has a rule of its own, against step 8's wording. In one list with the others, a browser that doesn't know `:focus-visible` (Safari before 15.4) would drop the underline everywhere. The tests of `log`, `image-type` and `slug/pattern` got more cases than the table lists.
+- **Documents:** `docs/conventions.md` got two rules that step 10 doesn't name: log and answer through `log.clj` and `responses.clj`, and hide with the `hidden` attribute.
+- **Size:** program code has 252 lines added and 336 removed, so 84 fewer. The new namespaces and docstrings take back part of what the merging saves.

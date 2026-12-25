@@ -39,13 +39,6 @@
   (is (= "a-2.png" (image/numbered-name "a.png" 2)))
   (is (= "a.b-3.jpg" (image/numbered-name "a.b.jpg" 3))))
 
-(deftest the-content-decides-the-type
-  (is (= [:jpeg :png :gif :webp nil]
-         (map image/image-type
-              [images/jpeg images/png images/gif images/webp images/text])))
-  (is (nil? (image/image-type (byte-array 0))))
-  (is (nil? (image/image-type (byte-array [(byte 82) (byte 73)])))))
-
 (deftest content-must-match-the-extension
   (is (image/type-matches-name? images/jpeg "a.jpg"))
   (is (image/type-matches-name? images/jpeg "a.jpeg"))

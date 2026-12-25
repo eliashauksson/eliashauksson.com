@@ -41,6 +41,18 @@
 (defn- stripped= [expected data]
   (is (= (seq expected) (seq (metadata/strip data)))))
 
+(deftest the-content-decides-the-type
+  (is (= [:jpeg :png :gif :webp nil]
+         (map metadata/image-type
+              [images/jpeg images/png images/gif images/webp images/text])))
+  (is (nil? (metadata/image-type (byte-array 0))))
+  (is (nil? (metadata/image-type (byte-array [(byte 82) (byte 73)]))))
+  ;; Both versions of the format.
+  (is (= [:gif :gif nil nil]
+         (map (comp metadata/image-type content) ["GIF87a" "GIF89a" "GIF88a" "GIF"])))
+  ;; A sound file, in the same container as WebP.
+  (is (nil? (metadata/image-type (content "RIFF" [4 0 0 0] "WAVE")))))
+
 (deftest clean-images-stay-as-they-are
   (doseq [data [images/jpeg images/png images/gif images/webp]]
     (stripped= data data)))

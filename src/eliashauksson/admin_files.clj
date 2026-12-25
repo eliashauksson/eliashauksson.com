@@ -7,7 +7,8 @@
   (:require [clojure.java.io :as io]
             [eliashauksson.admin-entry :as admin-entry]
             [eliashauksson.entries :as entries]
-            [eliashauksson.i18n :as i18n])
+            [eliashauksson.i18n :as i18n]
+            [eliashauksson.log :as log])
   (:import (java.io File IOException)
            (java.nio.charset StandardCharsets)
            (java.nio.file CopyOption FileAlreadyExistsException Files LinkOption
@@ -58,8 +59,7 @@
        :draft? draft
        :editable? (admin-entry/valid-stem? stem)})
     (catch IOException e
-      (binding [*out* *err*]
-        (println "WARN Could not read content file" (str file) (ex-message e)))
+      (log/line "WARN Could not read content file" (str file) (ex-message e))
       nil)))
 
 (defn list-files

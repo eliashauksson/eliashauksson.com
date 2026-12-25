@@ -82,10 +82,8 @@
   "Swaps `note` for `replacement` without moving the writer elsewhere."
   [textarea note replacement]
   (let [focused js/document.activeElement]
-    (when-let [changed (replace-placeholder (.-value textarea)
-                                            (.-selectionStart textarea)
-                                            (.-selectionEnd textarea)
-                                            note replacement)]
+    (when-let [changed (text-edit/on-selection
+                        textarea #(replace-placeholder %1 %2 %3 note replacement))]
       (text-edit/apply! textarea changed)
       (when (and focused (not= focused textarea))
         (.focus focused)))))
@@ -93,13 +91,8 @@
 (defn- add-image! [{:keys [form textarea message pending counter]} file]
   (if (> (.-size file) max-bytes)
     (show-message! message (failure-message 413 nil))
-    (let [note (placeholder (.-name file) (swap! counter inc))
-          {:keys [value cursor]} (media-picker/insert-snippet
-                                  (.-value textarea)
-                                  (.-selectionStart textarea)
-                                  (.-selectionEnd textarea)
-                                  note)]
-      (text-edit/apply! textarea {:value value :start cursor :end cursor})
+    (let [note (placeholder (.-name file) (swap! counter inc))]
+      (media-picker/insert! textarea note)
       (swap! pending inc)
       (upload! form file (fn [snippet error]
                            (swap! pending dec)

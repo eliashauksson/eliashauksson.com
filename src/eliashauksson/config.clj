@@ -4,6 +4,7 @@
   `from-env` is pure over the env map so it can be tested without touching
   the real process environment."
   (:require [clojure.string :as str]
+            [eliashauksson.log :as log]
             [eliashauksson.mail :as mail]
             [eliashauksson.signing :as signing]
             [eliashauksson.totp :as totp]))
@@ -99,9 +100,7 @@
      :static-dir (get env "STATIC_DIR" "static")}))
 
 (defn- warn [& parts]
-  (binding [*out* *err*]
-    (apply println "Warning:" parts)
-    (flush)))
+  (apply log/line "Warning:" parts))
 
 (defn startup-checks
   "Completes the config once per process: makes up a secret if there is none
