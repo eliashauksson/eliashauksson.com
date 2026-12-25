@@ -4,7 +4,7 @@ Read this first after a break. Claude updates it at the end of every step. Step 
 
 ## Current step
 
-None is in progress. Everything on `main` is live: commit `c55b275` was deployed on 2026-12-25, and `make check-live` passed over IPv4, also after a restart of the server the same day. The user confirmed admin login, image upload and contact mail. Step 10, a refactor, came with it: the site answers as before, reads fewer content files per page and has 84 fewer lines of program code. Logging is in `log.clj`, HTML and text responses in `responses.clj`, the slug rule in `slug/pattern` and the image type in `image_metadata.clj` (plan: `docs/plans/s10-plan.md`; its scripts and last results are in `out/s10` and `out/refactor`).
+None is in progress. Everything on `main` is live but the new about page, merged 2026-12-25, which waits for the next deploy: commit `c55b275` was deployed on 2026-12-25, and `make check-live` passed over IPv4, also after a restart of the server the same day. The user confirmed admin login, image upload and contact mail. Step 10, a refactor, came with it: the site answers as before, reads fewer content files per page and has 84 fewer lines of program code. Logging is in `log.clj`, HTML and text responses in `responses.clj`, the slug rule in `slug/pattern` and the image type in `image_metadata.clj` (plan: `docs/plans/s10-plan.md`; its scripts and last results are in `out/s10` and `out/refactor`).
 
 The rewrite from Flask is finished (steps 1 to 8), and so is step 9, what search engines and link previews need. Step 9 has been live since 2026-12-07; this file said otherwise until the server was looked at. `readlink /opt/site/site.jar` on the server names the commit that runs. The development workflow was set up on 2026-12-25: `CLAUDE.md` is now short, and what it held is in `docs/architecture.md`, `docs/conventions.md` and `docs/server.md`.
 
@@ -24,6 +24,7 @@ The rewrite from Flask is finished (steps 1 to 8), and so is step 9, what search
 
 ## Known limits
 
+- **The about page has dates:** it says that the user serves until the end of April 2027 and then goes on a bikepacking trip before the Master's. Update both languages in May 2027. The home page and its structured data still say "electrical engineering student", which is right again once the Master's starts.
 - **Dev tool advisories (OSV, 2026-11-29, not fixed):** none in the runtime tree, but some in test, lint, build, npm and shadow-cljs dependencies, most of them in shadow-cljs's Undertow (its dev server).
 - What is accepted on the server is under "Accepted risks" in `docs/server.md`.
 - `shellcheck` isn't installed on the developer's machine, so shell scripts in `deploy/` are linted only in CI. The hook and `tools/` are not linted at all.

@@ -415,13 +415,16 @@ main.container { flex: 1; }
   color: var(--prose);
 }
 .markdown-content p  { margin: 0 0 26px; }
-.markdown-content ul { margin: 0 0 26px; padding-left: 20px; }
-.markdown-content li { margin-bottom: 9px; }
+.markdown-content ul,
+.about-page__body ul { margin: 0 0 26px; padding-left: 20px; }
+.markdown-content li,
+.about-page__body li { margin-bottom: 9px; }
 
 /* Section markers via CSS counter */
 .markdown-content { counter-reset: sec; }
 .markdown-content h2,
-.markdown-content h3 {
+.markdown-content h3,
+.about-page__body h2 {
   counter-increment: sec;
   display: flex;
   align-items: center;
@@ -436,7 +439,8 @@ main.container { flex: 1; }
 }
 .markdown-content h2::before { content: counter(sec, decimal-leading-zero) " — "; }
 .markdown-content h2::after,
-.markdown-content h3::after {
+.markdown-content h3::after,
+.about-page__body h2::after {
   content: "";
   flex: 1;
   height: 1px;
@@ -455,7 +459,8 @@ main.container { flex: 1; }
   color: var(--prose);
 }
 .markdown-content code { font-family: var(--mono); font-size: .9em; }
-.markdown-content a { color: var(--ink); text-underline-offset: 3px; }
+.markdown-content a,
+.about-page__body a { color: var(--ink); text-underline-offset: 3px; }
 .markdown-content img {
   display: block;
   max-width: 100%;
@@ -638,6 +643,7 @@ a.btn { display: inline-block; text-decoration: none; }
 }
 .about-page__body p { margin: 0 0 18px; max-width: 64ch; }
 .about-page__body p:last-child { margin-bottom: 0; }
+.about-page__body h2:first-child { margin-top: 0; }
 
 /* ─── Error pages ─── */
 .error-page {

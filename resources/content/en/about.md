@@ -1,9 +1,17 @@
-I am an electrical engineer with a background in embedded systems, hardware design, and interdisciplinary engineering projects. My interest in technology started early through programming, first building games in Python and later expanding into electronics and hardware during my studies in Electrical Engineering at EPFL.
+## Engineering
 
-Alongside university, I worked on projects ranging from PCB design and embedded development with the EPFL Rocket Team to power electronics and motherboard design for EPFLoop, EPFL's Hyperloop team. I have also worked on applied engineering projects outside academia, including AI-based navigation systems and hardware development tools.
+At about twelve, I programmed my first games in Python with Pygame. That led me to electronics and, during my studies, to hardware. I earned my bachelor's in electrical engineering at EPFL. I like hardware design, embedded systems and power electronics. After my military service and a long bikepacking trip, I'll start my master's at EPFL, also in electrical engineering.
 
-Outside engineering, I spend much of my time in the mountains. Endurance sports, trail running, mountaineering, climbing, and cycling have become an important part of my life. I have completed ultra trail races such as the Eiger Ultra Trail E51 and the Laugavegur Ultra Marathon, and I enjoy long-term challenges, whether that means preparing for bigger alpine objectives or planning multi-month bikepacking trips.
+## Projects
 
-I am currently completing my military service in the Swiss Armed Forces, where I began as a rescue soldier before continuing through NCO and officer training. The experience has taught me a great deal about leadership, teamwork, and staying composed under pressure, especially in demanding and uncertain environments.
+- EPFLoop is EPFL's Hyperloop team, where I worked mainly on the motherboard.
+- [Garmin Coach](/projects/garmin-coach) is a self-hosted open-source training dashboard I built for my Garmin data, where Claude drafts training plans and I accept or reject them.
+- [Landmotun](https://github.com/eliashauksson/landmotun) is a landscape simulator in C++ that I'm still working on, where rivers cut valleys and lakes fill with sediment over hundreds of thousands of simulated years.
 
-For me, engineering, endurance sports, and military service all revolve around the same idea: solving difficult problems in imperfect conditions. Whether designing electronics, moving through the mountains, or leading a team, I value reliability, preparation, and thoughtful decision-making.
+## Military service
+
+I'm a Swiss Army officer serving with the disaster relief troops until the end of April 2027, completing my entire service in one stretch. I started as a rescue soldier, then completed NCO and officer training. Service has taught me a lot about leadership, teamwork and making decisions under pressure.
+
+## Mountains
+
+I spend most of my free time in the mountains, trail running, climbing, mountaineering, cycling and ski touring. I've finished the Eiger Ultra Trail E51 and the Laugavegur Ultra Marathon in Iceland. The homepage photo is from a predawn ski tour on the Fieschergletscher. After my military service, I plan to spend three to four months bikepacking from Portugal to Nordkapp.

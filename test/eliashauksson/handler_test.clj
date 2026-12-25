@@ -123,8 +123,8 @@
         (str "missing header on " path))))
 
 (deftest about-renders-in-each-language
-  (doseq [[path lang expected] [["/about" "en" "background in embedded systems"]
-                                ["/de/about" "de" "Mein Interesse an Technik"]]]
+  (doseq [[path lang expected] [["/about" "en" "Hyperloop team"]
+                                ["/de/about" "de" "Hyperloop-Team"]]]
     (let [response (get-path path)
           body (body-str response)]
       (is (= 200 (:status response)) path)
