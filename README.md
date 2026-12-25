@@ -66,7 +66,7 @@ All fields are optional. Each is a plain `key: value` line (not YAML).
 
 German is optional: while a section has no German entries, German pages list the English ones. A section without any entries is left out of the navbar.
 
-The Markdown dialect supports `#` to `###` headings, paragraphs, `-`/`*` lists, links, images, bold, italic and fenced code blocks. An image with a title on its own line, `![alt](url "Caption")`, gets that title as a visible caption. Put images under `static/img/` and reference them as `/static/img/...`.
+The Markdown dialect supports `#` to `###` headings, paragraphs, `-`/`*` lists, links, images, bold, italic and fenced code blocks. An image with a title on its own line, `![alt](/static/img/... "Caption")`, gets that title as a visible caption. Put images under `static/img/` and reference them as `/static/img/...`.
 
 ## Testing and building
 
@@ -96,7 +96,7 @@ The site runs on Ubuntu 26.04 as a jar behind Nginx, managed by systemd. The jar
 
 | Task | Command |
 |---|---|
-| Release the current `master` | `make deploy HOST=…` (runs `make ci` first; `BRANCH_OK=1` for another branch) |
+| Release the current `main` | `make deploy HOST=…` (runs `make ci` first; `BRANCH_OK=1` for another branch) |
 | Go back to the release before | `make rollback HOST=…` |
 | Apply changes in `deploy/` | `make server-setup HOST=… DOMAINS="…"` (keeps content and secrets) |
 | Back up content and images | `make pull-content HOST=…` |
