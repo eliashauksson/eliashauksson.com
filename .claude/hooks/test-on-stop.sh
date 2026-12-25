@@ -16,7 +16,13 @@
 #
 # It tests the checkout it lies in. Passes are recorded in the git folder, which
 # all worktrees share, in a file named by a fingerprint of this script and of
-# every file the checks read. A second run in the same checkout waits for the first.
+# every file the checks read.
+#
+# The four checks together are one heavy job: they wait for any other on this computer
+# (~/.claude/tools/heavy.sh), also for a run of this script. The automatic run
+# doesn't wait in silence: it exits 2, so that Claude tells the user what the tests
+# wait for and starts them by hand. A run by hand waits as long as it takes, so
+# start it in the background.
 #
 # The release scripts and the jar are not built here: "This project" in
 # CLAUDE.md has `make build` for that.
@@ -35,6 +41,8 @@ if jq -e 'any(.background_tasks[]?; .agent_type == "executor")' <<<"$input" >/de
     exit 0
 fi
 
+heavy=$HOME/.claude/tools/heavy.sh
+self=.claude/hooks/test-on-stop.sh
 log_dir=out/stop-hook # not in target/, which `make build` deletes
 log="$log_dir/claude-stop-hook.log"
 fail_stamp="$log_dir/.claude-tests-failed"
@@ -46,7 +54,7 @@ passes="$(git rev-parse --path-format=absolute --git-common-dir)/claude-tests-pa
 paths=(Makefile deps.edn tests.edn shadow-cljs.edn package.json package-lock.json build.clj
     .clj-kondo src test dev resources deploy scripts)
 fingerprint() {
-    git ls-files -co --exclude-standard -z -- "${paths[@]}" .claude/hooks/test-on-stop.sh \
+    git ls-files -co --exclude-standard -z -- "${paths[@]}" "$self" \
         | LC_ALL=C sort -zu | xargs -0 -r sha256sum 2>/dev/null | sha256sum | cut -d' ' -f1
 }
 
@@ -55,7 +63,7 @@ checks=(fmt-check lint test-clj test-cljs)
 failed=()
 pids=() # the checks that are running
 # When this script is interrupted or times out, the checks end with it. The next
-# run would otherwise start beside them, as only this script holds the lock.
+# heavy job would otherwise start beside them.
 # (Not after a SIGKILL, which no script can catch.)
 end_checks() {
     [ ${#pids[@]} -eq 0 ] && return
@@ -81,11 +89,6 @@ run_checks() {
 }
 
 mkdir -p "$log_dir"
-exec 9>"$log_dir/claude-stop-hook.lock"
-flock 9 || { echo "Stop hook: no lock, so the tests did not run. Is flock installed?" >&2; exit 1; }
-# Only now: bash would hold a signal back until flock ends.
-trap end_checks EXIT
-trap 'exit 1' INT TERM HUP
 code=$(fingerprint)
 
 if ! $always && passed=$(cat "$passes/$code" 2>/dev/null); then
@@ -93,13 +96,50 @@ if ! $always && passed=$(cat "$passes/$code" 2>/dev/null); then
     exit 0
 fi
 
+by_hand=true
+[ "$(jq -r '.hook_event_name // ""' <<<"$input" 2>/dev/null)" = "Stop" ] && by_hand=false
+
+# A run by hand already waits or tests here, and Claude is told when it ends. Not
+# for an automatic run of another session (--now): that one tells only its own Claude.
+if ! $by_hand && [ "${CLAUDE_HEAVY_JOB:-}" != 1 ]; then
+    for run in $(pgrep -f '^bash .*/heavy\.sh ([^-].*\| *)?[^ |]*\.claude/hooks/test-on-stop\.sh'); do
+        [ "$(readlink "/proc/$run/cwd")" = "$PWD" ] && exit 0
+    done
+fi
+
 if ! $always && [ "$(head -n 1 "$fail_stamp" 2>/dev/null)" = "$code" ]; then
     unchanged=" (code unchanged since that run)"
     read -ra failed < <(tail -n +2 "$fail_stamp")
+elif [ "${CLAUDE_HEAVY_JOB:-}" != 1 ]; then
+    # Start over in the place of a heavy job: by then the code may have changed, or
+    # passed in another worktree.
+    if [ ! -x "$heavy" ]; then
+        echo "Stop hook: the tests did not run, as $heavy is missing. It is in the workflow's dot-claude/tools/." >&2
+        exit 1
+    fi
+    $by_hand && exec "$heavy" "$self" "$@" <<<"$input"
+    out=$("$heavy" --now "$self" "$@" <<<"$input")
+    status=$?
+    if [ $status -ne 75 ]; then
+        [ -z "$out" ] || printf '%s\n' "$out"
+        exit $status
+    fi
+    if [ "$active" = "true" ]; then
+        jq -n --arg m "Stop hook: the tests have not run yet. They wait for: $out" '{systemMessage: $m}'
+        exit 0
+    fi
+    jq -n --arg r "Stop hook: the tests have not run, as only one heavy job may run at a time. They wait for: $out
+Now start them in the background, where they wait their turn: echo '{}' | $(printf %q "$PWD/$self")
+Then tell the user in one or two plain sentences that the tests wait, for which job in which folder, since when and about how much longer, if that is known. Then stop. You are told when they end." \
+        '{decision: "block", reason: $r}'
+    exit 2
 else
     unchanged=""
     rm -f "$fail_stamp"   # the log it belongs to is overwritten now
-    run_checks 9>&-       # 9: a program that the tests leave running must not keep the lock
+    # Only now: while this script waits for heavy.sh, bash would hold a signal back.
+    trap end_checks EXIT
+    trap 'exit 1' INT TERM HUP
+    run_checks
     status=$?
     # An edit during the run: nobody knows which version was tested.
     same=true

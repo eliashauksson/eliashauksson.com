@@ -24,7 +24,8 @@ A bounded change, whose behaviour changes in a known way, has a short process of
    - copies the content of `project-claude/` to `.claude/` and deletes `project-claude/`, so that the project has no second copy. The skills have nothing to fill in. What differs between projects goes into "This project" in `CLAUDE.md`
    - looks for the `executor` and `reviewer` agents in `~/.claude/agents/`. If they are missing, it creates them from section 13, in the project's `.claude/agents/`, or in `~/.claude/agents/` if the user wants them in every project
    - reads `~/.claude/CLAUDE.md`, if there is one, and tells the user where it contradicts this file, before writing the project's `CLAUDE.md`
-   - makes the hook executable (`chmod +x .claude/hooks/test-on-stop.sh`) and checks that `jq` and `flock` are installed
+   - makes the hook executable (`chmod +x .claude/hooks/test-on-stop.sh`) and checks that `jq`, `flock` and `pgrep` are installed
+   - looks for `~/.claude/tools/heavy.sh`, which the hook and every heavy job need (section 8). If it is missing, it asks the user where the workflow's repository is and, with their approval, copies `dot-claude/tools/heavy.sh` from there. Programs of this project that are heavy jobs go into `~/.claude/tools/heavy-names.sh`, as the script's comments say
    - adds `out/`, `.claude/settings.local.json` and `.claude/worktrees/` to `.gitignore`; the rest of `.claude/` is committed
    - saves the working habit of section 12 to its memory
    - lists the settings outside the repository (below) and offers to set them, one at a time, each with the user's approval
@@ -32,24 +33,25 @@ A bounded change, whose behaviour changes in a known way, has a short process of
 
 **A project with no code yet** has no build or test commands, presets or second implementations to fill in. Then Claude:
 
-- leaves those places marked (`<like this>` in `CLAUDE.md`, `ADAPT` in the hook), and makes the hook's build and test command `true` for now, so that it passes and does not block every stop
+- leaves those places marked (`<like this>` in `CLAUDE.md`, `ADAPT` in the hook), and makes the hook's `build_and_test` only `true` for now, so that it passes and does not block every stop
 - writes in `STATUS.md`, under Next action, that the workflow's setup is not finished, and what is left
 - puts "finish the workflow's setup" into the first step that builds code (S1 in `IMPLEMENTATION.md`): the hook's commands and fingerprint paths, and "This project" in `CLAUDE.md`, with the parts reviewed at `high` once they exist. That step's "done when" includes the hook running the real build and tests, and a search that finds no `<...>` placeholder or `ADAPT` left unfilled in `CLAUDE.md` and the hook.
 
 **Settings outside the repository.** Setup writes only files in the repository. These live in the user's own Claude Code settings, so the user sets them, or approves Claude setting them:
 
 - the main session's model and saved effort: `/model opus`, then `/effort <level>` (section 6)
-- the two agents and the short global `CLAUDE.md` of section 13, if the workflow should hold in every project
-- in auto mode, rules that let the build and test commands run in this project without a prompt, so that checks can run in the background: in `~/.claude/settings.json`, `autoMode.allow`. Its entries are plain sentences, not patterns, and the list needs `"$defaults"`, or Claude Code's built-in exceptions are lost. For example `["$defaults", "Running cmake and ctest in <project path> is allowed: local builds and tests"]`
-- the programs the workflow needs: `jq` and `flock` for the hook, `gdbus` for `run_beside.py`, and the build tools
+- the two agents and the short global `CLAUDE.md` of section 13, if the workflow should hold in every project. Its rule on heavy jobs is worth adding in any case: it makes sessions outside a project wait their turn too
+- `~/.claude/tools/heavy.sh`, one copy for the whole computer, and `heavy-names.sh` beside it
+- in auto mode, rules that let the build and test commands run in this project without a prompt, so that checks can run in the background: in `~/.claude/settings.json`, `autoMode.allow`. Its entries are plain sentences, not patterns, and the list needs `"$defaults"`, or Claude Code's built-in exceptions are lost. For example `["$defaults", "Running cmake and ctest in <project path>, also through ~/.claude/tools/heavy.sh, is allowed: local builds and tests"]`
+- the programs the workflow needs: `jq`, `flock` and `pgrep` for the hook and `heavy.sh`, `gdbus` for `run_beside.py`, and the build tools
 - access to the models the workflow names. Fable is optional (section 6): without it, open-ended planning runs on Opus too.
 - for Codex (optional, see "Without Codex" in `CLAUDE.md`), which reviews and writes the texts for readers: the files `tools/codex-*` of this project, Codex, installed with `npm install -g --prefix ~/.local @openai/codex` and signed in with `codex login`, and `bwrap`. Ubuntu 24.04 also needs the AppArmor profile `bwrap-userns-restrict` from the package `apparmor-profiles`. `tools/codex-review.sh --check <step> <plan>` tests the export and the fence without starting Codex; it needs a login, but doesn't check that it still works.
 - as an offer, not a default: `"permissions": {"ask": ["Bash(git push *)"]}` in the project's settings, so that Claude Code asks before every push. That is one click per step, and `git -C <folder> push` gets past it.
 
 What must be adapted per project:
 
-- "This project" in `CLAUDE.md`. It has the build and test commands, the build presets checked beside the stop hook's (for example release, and a ThreadSanitizer build), the hook's log, the paths of the program code (not tests and documents), the parts reviewed at `high` (where a mistake is hard to see), second definitions, rules that exist more than once, config files, whether the program opens windows, the remote and whether `main` is pushed to it, and how many heavy jobs the machine holds. An entry that doesn't apply is deleted
-- the paths the build and tests read (the stop hook's fingerprint), and the hook's commands
+- "This project" in `CLAUDE.md`. It has the build and test commands, the build presets checked beside the stop hook's (for example release, and a ThreadSanitizer build), the hook's log, the paths of the program code (not tests and documents), the parts reviewed at `high` (where a mistake is hard to see), second definitions, rules that exist more than once, config files, whether the program opens windows, the remote and whether `main` is pushed to it, and which commands are heavy jobs. An entry that doesn't apply is deleted
+- the part marked ADAPT at the top of the stop hook: its build folder, the paths the build and tests read, and its commands
 - the test framework
 - the files that Codex may not write, beyond those the script refuses already (`check_document` in `tools/codex-write.sh`, marked ADAPT, and its test)
 - what the Codex review leaves out because it isn't program code, and the files the program itself reads, which stay in like the tests (`tools/codex-review.sh`, marked ADAPT)
@@ -99,6 +101,7 @@ A new project with no code yet starts with a session that writes `PLAN.md` (the 
 | `tools/codex-review.sh`, `tools/codex-review-relay.js` and their test `tools/codex-review-test.sh` | The Codex review: copies the files git knows, puts Codex behind a fence, tests the fence, runs the review (check 5 in `checks.md`) | Rarely |
 | `tools/python/check_docs.py` and its test `tools/python/test_check_docs.py` | Finds names of files in the documents that don't exist (check 7) | Rarely |
 | `.claude/settings.json`, `.claude/hooks/test-on-stop.sh` | The default model and effort, and the hook that builds and tests before Claude stops | Rarely |
+| `~/.claude/tools/heavy.sh`, and `heavy-names.sh` beside it | Runs one heavy job at a time on the whole computer, whichever session, project or folder starts it, and says what it waits for and about how long; the hook uses it too. The second file has the names of this computer's own heavy programs. The script and its test are in `dot-claude/tools/` of the workflow's repository | Rarely; one copy for all projects |
 | `out/` (gitignored) | Throwaway scripts, runs, pictures, worktrees and downloaded sources of plans and studies, and the diff given to the reviewer, one folder per step (`out/s12/`, `out/<topic>/`) | Any session; Claude cleans it up at the end of every step |
 
 ## 4. Milestones and steps
@@ -235,6 +238,7 @@ The checks, their order and the form of the summary are in `.claude/skills/step/
 - **One pass counts everywhere.** Every full test run goes through the stop hook's script, which records the pass for exactly this code. Before, a run by hand didn't count for the hook, which then repeated minutes of tests on the same code. The clean checkout runs them in any case, as it looks for what the working folder hides.
 - **The code is reviewed before the documents are done.** `/code-review` and Codex don't judge the documents, so they need not wait for them, and if they are back by the time the documents are done, the `reviewer` sees the change with their findings fixed.
 - **The checks run side by side** where they can, because long builds and reviews would otherwise add up. Timings are the exception: a build beside them makes their numbers wrong.
+- **One heavy job at a time, on the whole computer.** One test run can use every core, so two at once only slow each other down, and no session can see the jobs of another. A rule on paper left it to each session to remember. `~/.claude/tools/heavy.sh` waits instead, with one lock for all projects and for work outside them. A build or test run that something else starts without it can't be made to wait, but is recognised by its name and waited for. The price is that a long study holds up every test. So that the user knows why something takes long, whoever waits says for which job and about how long: the script keeps the times of earlier runs, and the hook hands back to Claude at once instead of waiting in silence.
 
 ## 9. Buffer steps
 
@@ -355,7 +359,7 @@ Load the skill before you start. If it isn't available, read `.claude/skills/ste
 - **You write** plans, records, conventions, model cards, commit messages, the workflow's files, prompts, model inputs, comments, docstrings and isolated version, date or count updates. Codex writes the texts for readers.
 - **Reports.** Start with the result and what it means for the user, then what they need to decide. Use plain, full sentences, explain a term or step number the first time, and leave side details to the records. Where figures are compared or change over time, show a chart, and keep a table for exact values.
 - **Time.** Give a rough time with every plan (building and checks separately) and when starting a trial or long run, based on similar steps. Say so when it turns out much longer, and give the actual time at the end.
-- **Slow commands,** for the `executor` too: drop none. Run independent ones together, but heavy jobs one at a time where possible, and make a script you write to check or measure something finish in about a minute, unless a reliable answer needs longer.
+- **Slow commands,** for the `executor` too: drop none. Run independent ones together, except heavy jobs: one at a time on this computer. Start each in the background with `~/.claude/tools/heavy.sh <command>` and read its output: if it waits, tell the user for what and how long. Make a script you write to check or measure something finish in about a minute, unless a reliable answer needs longer.
 
 ## Without Codex
 
@@ -377,7 +381,7 @@ If a script fails later (expiry, exhausted quota), go on without Codex in the sa
 - **Config files:** <every file in `configs/`>
 - **Windows:** <Start everything that opens one (smoke tests, screenshots, frame timings) with `python3 tools/python/run_beside.py <program> ...`, so it opens on the terminal's workspace and not where the user is working>
 - **Remote:** <its name, and whether `main` is pushed to it>
-- **Heavy jobs:** never more than <what the machine holds>
+- **Heavy jobs:** <full builds, tests, studies, timings: the commands>
 
 ## As the project grows
 
@@ -474,8 +478,9 @@ You implement a plan the user has already approved. The task message gives the p
   `echo '{}' | .claude/hooks/test-on-stop.sh`. It records the pass, so that nobody repeats it on the same code.
 - Never make a test pass by special-casing it, loosening a tolerance, changing an expected or pinned value, or
   skipping it, unless the plan says so. If a test seems wrong, stop and report it.
-- Keep slow commands short without dropping any: run independent ones together where the machine can take it, and
-  make a script you write to check or measure something finish in about a minute, unless a reliable answer needs
+- Keep slow commands short without dropping any: run independent ones together, but heavy ones (full builds, test runs, long
+  studies) one at a time, each started with `~/.claude/tools/heavy.sh <command>` if that exists. The hook's script does
+  so by itself. Make a script you write to check or measure something finish in about a minute, unless a reliable answer needs
   longer.
 - If the plan doesn't fit the code (a wrong assumption, a missing step, a conflict), stop. Don't improvise or
   re-plan. Report what you found, what is done and what isn't.
@@ -530,6 +535,9 @@ It is the user's own file, so Claude adds this only with the user's approval, an
 - Don't pass a model or effort when starting them; their files set both.
 - Everything runs on Opus 5.6. Suggest Fable only for vague, open-ended planning or a second opinion on a major
   architecture decision.
+- Heavy jobs (full builds and test runs, long studies, timings) run one at a time on this computer, in and outside
+  projects. Start each in the background with `~/.claude/tools/heavy.sh <command>`, which waits for its turn, and read
+  its output: if it waits, tell me for which job and about how long. A project's stop hook does this by itself.
 ```
 
 ### `.claude/settings.json`
@@ -558,7 +566,7 @@ Opus is the default model, and the stop hook is set up here. Commit this file an
 
 ### `.claude/hooks/test-on-stop.sh`
 
-Builds and tests whenever Claude stops and no run has passed on this code yet. It does nothing while the `executor` is at work, and runs at the next stop after that. **Every full test run goes through this script,** by hand too (check 1 in `checks.md`): it records a pass for the content of the files, in the git folder that all worktrees share, so nobody repeats it on the same code. Make it executable (`chmod +x`). It needs `jq` and `flock`. Adapt the three places marked ADAPT. Keep the tests fast enough to run at every stop: for C++, a debug build at `-O1` (with AddressSanitizer and UBSan, warnings as errors) and tests run in parallel help most.
+Builds and tests whenever Claude stops and no run has passed on this code yet. It does nothing while the `executor` is at work, and runs at the next stop after that. **Every full test run goes through this script,** by hand too (check 1 in `checks.md`): it records a pass for the content of the files, in the git folder that all worktrees share, so nobody repeats it on the same code. The build and tests are a heavy job, so it needs `~/.claude/tools/heavy.sh` (section 8); behind another job the automatic run hands back to Claude at once. Make it executable (`chmod +x`). It also needs `jq`. Adapt the part marked ADAPT at the top; the rest is the same in every project, so a newer version replaces it as a whole. Keep the tests fast enough to run at every stop: for C++, a debug build at `-O1` (with AddressSanitizer and UBSan, warnings as errors) and tests run in parallel help most.
 
 ```bash
 #!/usr/bin/env bash
@@ -578,8 +586,25 @@ Builds and tests whenever Claude stops and no run has passed on this code yet. I
 #
 # It tests the checkout it lies in. Passes are recorded in the git folder, which
 # all worktrees share, in a file named by a fingerprint of this script and of
-# every file the build and tests read. A second run in the same checkout waits for the first.
+# every file the build and tests read.
+#
+# The build and tests are a heavy job: they wait for any other on this computer
+# (~/.claude/tools/heavy.sh), also for a run of this script. The automatic run
+# doesn't wait in silence: it exits 2, so that Claude tells the user what the tests
+# wait for and starts them by hand. A run by hand waits as long as it takes, so
+# start it in the background.
 set -uo pipefail
+
+# ADAPT, down to the line of dashes: this project's values.
+build_dir=build/debug   # where the log goes
+paths=(CMakeLists.txt CMakePresets.json src tests)   # everything the build and tests read
+build_and_test() {
+    # Configure every time (about 1 s), so preset changes always apply.
+    cmake --preset debug &&
+        cmake --build --preset debug &&
+        ctest --preset debug --output-on-failure
+}
+# ---- From here on the same in every project ----
 
 always=false
 [ "${1:-}" = "--always" ] && always=true
@@ -594,7 +619,8 @@ if jq -e 'any(.background_tasks[]?; .agent_type == "executor")' <<<"$input" >/de
     exit 0
 fi
 
-build_dir=build/debug   # ADAPT: where the log goes
+heavy=$HOME/.claude/tools/heavy.sh
+self=.claude/hooks/test-on-stop.sh
 log="$build_dir/claude-stop-hook.log"
 fail_stamp="$build_dir/.claude-tests-failed"
 passes="$(git rev-parse --path-format=absolute --git-common-dir)/claude-tests-passed"
@@ -602,15 +628,12 @@ passes="$(git rev-parse --path-format=absolute --git-common-dir)/claude-tests-pa
 # Hash of every tracked or untracked (not ignored) file the build and tests
 # read. A deleted file drops out of the list, which changes the hash too.
 # Sorted, as git lists a file elsewhere once it is added.
-paths=(CMakeLists.txt CMakePresets.json src tests)   # ADAPT: everything the build and tests read
 fingerprint() {
-    git ls-files -co --exclude-standard -z -- "${paths[@]}" .claude/hooks/test-on-stop.sh \
+    git ls-files -co --exclude-standard -z -- "${paths[@]}" "$self" \
         | LC_ALL=C sort -zu | xargs -0 -r sha256sum 2>/dev/null | sha256sum | cut -d' ' -f1
 }
 
 mkdir -p "$build_dir"
-exec 9>"$build_dir/claude-stop-hook.lock"
-flock 9 || { echo "Stop hook: no lock, so the tests did not run. Is flock installed?" >&2; exit 1; }
 code=$(fingerprint)
 
 if ! $always && passed=$(cat "$passes/$code" 2>/dev/null); then
@@ -618,18 +641,46 @@ if ! $always && passed=$(cat "$passes/$code" 2>/dev/null); then
     exit 0
 fi
 
+by_hand=true
+[ "$(jq -r '.hook_event_name // ""' <<<"$input" 2>/dev/null)" = "Stop" ] && by_hand=false
+
+# A run by hand already waits or tests here, and Claude is told when it ends. Not
+# for an automatic run of another session (--now): that one tells only its own Claude.
+if ! $by_hand && [ "${CLAUDE_HEAVY_JOB:-}" != 1 ]; then
+    for run in $(pgrep -f '^bash .*/heavy\.sh ([^-].*\| *)?[^ |]*\.claude/hooks/test-on-stop\.sh'); do
+        [ "$(readlink "/proc/$run/cwd")" = "$PWD" ] && exit 0
+    done
+fi
+
 if ! $always && [ "$(cat "$fail_stamp" 2>/dev/null)" = "$code" ]; then
     unchanged=" (code unchanged since that run)"
+elif [ "${CLAUDE_HEAVY_JOB:-}" != 1 ]; then
+    # Start over in the place of a heavy job: by then the code may have changed, or
+    # passed in another worktree.
+    if [ ! -x "$heavy" ]; then
+        echo "Stop hook: the tests did not run, as $heavy is missing. It is in the workflow's dot-claude/tools/." >&2
+        exit 1
+    fi
+    $by_hand && exec "$heavy" "$self" "$@" <<<"$input"
+    out=$("$heavy" --now "$self" "$@" <<<"$input")
+    status=$?
+    if [ $status -ne 75 ]; then
+        [ -z "$out" ] || printf '%s\n' "$out"
+        exit $status
+    fi
+    if [ "$active" = "true" ]; then
+        jq -n --arg m "Stop hook: the tests have not run yet. They wait for: $out" '{systemMessage: $m}'
+        exit 0
+    fi
+    jq -n --arg r "Stop hook: the tests have not run, as only one heavy job may run at a time. They wait for: $out
+Now start them in the background, where they wait their turn: echo '{}' | $(printf %q "$PWD/$self")
+Then tell the user in one or two plain sentences that the tests wait, for which job in which folder, since when and about how much longer, if that is known. Then stop. You are told when they end." \
+        '{decision: "block", reason: $r}'
+    exit 2
 else
     unchanged=""
     rm -f "$fail_stamp"   # the log it belongs to is overwritten now
-    {
-        # ADAPT: the project's configure, build and test commands.
-        # Configure every time (about 1 s), so preset changes always apply.
-        cmake --preset debug &&
-            cmake --build --preset debug &&
-            ctest --preset debug --output-on-failure
-    } >"$log" 2>&1 9>&-   # 9: a program that the tests leave running must not keep the lock
+    build_and_test >"$log" 2>&1
     status=$?
     # An edit during the run: nobody knows which version was tested.
     same=true
@@ -810,7 +861,7 @@ if __name__ == "__main__":
 
 ## 14. Keeping it working
 
-- When the workflow itself changes, change this file, `CLAUDE.md` and the skills together, on a branch of their own (`chore/...`), with the same review. After a change to a script in `tools/`, run its own test (`codex-review-test.sh`, `codex-write-test.sh`, `test_check_docs.py`), as the project's test run doesn't. Write the reason into `PLAN.md`'s decision log or the commit body.
+- When the workflow itself changes, change this file, `CLAUDE.md` and the skills together, on a branch of their own (`chore/...`), with the same review. After a change to a script in `tools/`, run its own test (`codex-review-test.sh`, `codex-write-test.sh`, `test_check_docs.py`), as the project's test run doesn't. The test of `heavy.sh` and of the hook's waiting is `dot-claude/tools/heavy-test.sh` in the workflow's repository. Write the reason into `PLAN.md`'s decision log or the commit body.
 - Measure the workflow too: the model lines in `HISTORY.md` show whether a change (another model, another split of the work, earlier looks) gave fewer review rounds, fewer plan changes and fewer later fixes. Before a decision such as a plan renewal, fill in the open "Fixes needed after merge" lines and compare the steps since the change with a baseline. Record the decision in `PLAN.md`'s decision log.
 - Look for lost time in the session logs now and then. A slow stop hook can take a large share of a session; running the tests in parallel and building debug at `-O1` can make it many times faster.
 - Keep the stop hook fast. A slow hook makes every stop expensive; speed up the debug build before cutting tests.
