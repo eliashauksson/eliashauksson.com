@@ -37,3 +37,7 @@ These steps came before plans, reviews and records were kept, so there is only w
 Work between the steps: the editor's comfort features and safeguards (ffb8c0b to 92b6b71), a security round with one-time codes, image metadata removal, stricter headers and library upgrades (e3eace9 to 7f0572a), and phone layout and untranslated text from a UI review (79171c5).
 
 **How the switch went:** the old server was gone before it, so none of Flask's live content was taken over and there was nothing to compare URLs with or keep as a way back. The server was filled from this branch's `content/` and `static/img/`. The Dynamo Buffer project and logbook entry, which are only in `flask-final`, were deliberately not restored.
+
+## Between milestones
+
+- Workflow setup (`chore/workflow`): approved 2026-12-25. The development workflow, its skills, stop hook and Codex scripts; `CLAUDE.md` split into `docs/`; `master` renamed to `main`; no site code changed. The user decided that Codex also writes `content/` and the about page. Rules broken on purpose and caught: a Clojure test, a ClojureScript test and the formatting for the hook, the old refusal of `content/` for `codex-write.sh`. Reviews: `/code-review medium`, 2 findings, both held up and are fixed. `reviewer`, 5 findings and 3 more on the fixes, 7 held up; left open: interrupting the hook was tested by hand only. Codex didn't run. Not reviewed again: the last hook fix and the rule on Codex's texts.

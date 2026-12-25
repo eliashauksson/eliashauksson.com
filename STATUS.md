@@ -14,6 +14,7 @@ None is in progress. The rewrite from Flask is finished and live (steps 1 to 8).
 
 - Step 9 on the live site, as it isn't deployed. `make check-live` tests the `www` redirect.
 - Whether `make watch` (shadow-cljs's dev server) is reachable from the network. Most of the advisories below are in it.
+- That the stop hook starts by itself at the end of a turn (workflow setup). It was only run by hand.
 - Not every unit and file setting of the checklist in `docs/server.md` was inspected one by one in the rehearsal (8b).
 
 ## Known limits
