@@ -55,4 +55,4 @@ The skill `step` and its `checks.md` say how they are used: name the ones a step
 
 ## Dependencies (`deps.edn`)
 
-- Library versions were checked against the OSV vulnerability database (osv.dev) on 2026-11-29, with no known flaws in the runtime tree (`clojure -Stree`); nothing checks this automatically, so repeat it before a deploy and now and then after. Jetty 11 gets no more public fixes: stay on a Ring release that ships a maintained Jetty.
+- Library versions were checked against the OSV vulnerability database (osv.dev) on 2026-12-25, with no known flaws in the runtime tree (`clojure -Stree`); nothing checks this automatically, so repeat it before a deploy and now and then after. Jetty 11 gets no more public fixes: stay on a Ring release that ships a maintained Jetty.

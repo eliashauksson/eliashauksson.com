@@ -4,9 +4,9 @@ Read this first after a break. Claude updates it at the end of every step. Step 
 
 ## Current step
 
-None is in progress. Step 10, a refactor, is merged but not deployed: the site answers as before, reads fewer content files per page and has 84 fewer lines of program code. Logging is in `log.clj`, HTML and text responses in `responses.clj`, the slug rule in `slug/pattern` and the image type in `image_metadata.clj` (plan: `docs/plans/s10-plan.md`; its scripts and last results are in `out/s10` and `out/refactor`).
+None is in progress. Everything on `main` is live: commit `c55b275` was deployed on 2026-12-25, and `make check-live` passed over IPv4. Step 10, a refactor, came with it: the site answers as before, reads fewer content files per page and has 84 fewer lines of program code. Logging is in `log.clj`, HTML and text responses in `responses.clj`, the slug rule in `slug/pattern` and the image type in `image_metadata.clj` (plan: `docs/plans/s10-plan.md`; its scripts and last results are in `out/s10` and `out/refactor`).
 
-The rewrite from Flask is finished and live (steps 1 to 8). Step 9, what search engines and link previews need, is merged but not deployed either. The development workflow was set up on 2026-12-25: `CLAUDE.md` is now short, and what it held is in `docs/architecture.md`, `docs/conventions.md` and `docs/server.md`.
+The rewrite from Flask is finished (steps 1 to 8), and so is step 9, what search engines and link previews need. Step 9 has been live since 2026-12-07; this file said otherwise until the server was looked at. `readlink /opt/site/site.jar` on the server names the commit that runs. The development workflow was set up on 2026-12-25: `CLAUDE.md` is now short, and what it held is in `docs/architecture.md`, `docs/conventions.md` and `docs/server.md`.
 
 ## Done
 
@@ -15,7 +15,7 @@ The rewrite from Flask is finished and live (steps 1 to 8). Step 9, what search 
 
 ## Not yet checked
 
-- Step 9 on the live site, as it isn't deployed. `make check-live` tests the `www` redirect.
+- After the deploy of 2026-12-25: `check-live` over IPv6, and the four checks by hand that it lists (admin login, uploads, an oversized save, contact mail).
 - Whether `make watch` (shadow-cljs's dev server) is reachable from the network. Most of the advisories below are in it.
 - That the stop hook starts by itself at the end of a turn (workflow setup). It was only run by hand.
 - Not every unit and file setting of the checklist in `docs/server.md` was inspected one by one in the rehearsal (8b).
@@ -33,8 +33,7 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 
 ## Next action
 
-1. Deploy steps 9 and 10, when the user asks for it: `make server-setup` first, as 9a changed Nginx's configuration, then `make deploy` and `make check-live`. Check the runtime libraries against OSV before it (`docs/conventions.md`, "Dependencies").
-2. Choose the next milestone with the user. Then a session writes `PLAN.md` (decisions, milestones) and one writes `IMPLEMENTATION.md` (its steps). Neither exists yet, because the rewrite's plan is used up.
+1. Choose the next milestone with the user. Then a session writes `PLAN.md` (decisions, milestones) and one writes `IMPLEMENTATION.md` (its steps). Neither exists yet, because the rewrite's plan is used up.
 
 ## Open questions
 
