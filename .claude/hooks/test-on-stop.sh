@@ -56,13 +56,12 @@ failed=()
 pids=() # the checks that are running
 # When this script is interrupted or times out, the checks end with it. The next
 # run would otherwise start beside them, as only this script holds the lock.
+# (Not after a SIGKILL, which no script can catch.)
 end_checks() {
     [ ${#pids[@]} -eq 0 ] && return
     kill "${pids[@]}" 2>/dev/null # timeout passes it on to all that make has started
     wait "${pids[@]}" 2>/dev/null
 }
-trap end_checks EXIT
-trap 'exit 1' INT TERM HUP
 # Runs them side by side, each with a log of its own, and joins the logs in $log.
 run_checks() {
     local check i
@@ -84,6 +83,9 @@ run_checks() {
 mkdir -p "$log_dir"
 exec 9>"$log_dir/claude-stop-hook.lock"
 flock 9 || { echo "Stop hook: no lock, so the tests did not run. Is flock installed?" >&2; exit 1; }
+# Only now: bash would hold a signal back until flock ends.
+trap end_checks EXIT
+trap 'exit 1' INT TERM HUP
 code=$(fingerprint)
 
 if ! $always && passed=$(cat "$passes/$code" 2>/dev/null); then
