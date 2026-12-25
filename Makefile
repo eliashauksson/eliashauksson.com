@@ -81,11 +81,11 @@ server-setup: require-host ## Set up or update the server: HOST=… DOMAINS="a.c
 	scp -qr deploy $(HOST):site-deploy
 	ssh -t $(HOST) "sudo bash site-deploy/setup.sh --domains '$(DOMAINS)'"
 
-# BRANCH_OK=1 allows another branch than master, for rehearsals.
+# BRANCH_OK=1 allows another branch than main, for rehearsals.
 deploy: require-host ## Test, build and install the current commit: HOST=…
 	@test -z "$$(git status --porcelain)" || { echo "Commit or remove local changes first."; exit 1; }
-	@test "$(BRANCH_OK)" = 1 || test "$$(git branch --show-current)" = master || \
-		{ echo "Not on master (BRANCH_OK=1 to deploy this branch anyway)."; exit 1; }
+	@test "$(BRANCH_OK)" = 1 || test "$$(git branch --show-current)" = main || \
+		{ echo "Not on main (BRANCH_OK=1 to deploy this branch anyway)."; exit 1; }
 	$(MAKE) ci
 	commit=$$(git rev-parse --short=12 HEAD) && \
 		scp -q target/site.jar $(HOST):site-$$commit.jar && \

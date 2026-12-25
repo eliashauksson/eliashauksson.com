@@ -1,0 +1,176 @@
+# Architecture
+
+What the site is made of and how its parts work together. Read the groups of "How the app is wired" for the code you change. Rules that later steps depend on are in [conventions.md](conventions.md), the server is in [server.md](server.md).
+
+## Stack
+
+| Layer | Detail |
+|---|---|
+| Server | Ring + Jetty 12 (`ring/ring-jetty-adapter`), routing with Reitit |
+| HTML | Hiccup 2 (`hiccup2.core/html`), server-rendered; auto-escapes strings |
+| i18n | JSON string files read with `org.clojure/data.json` |
+| Mail | SMTP through Jakarta Mail (`org.eclipse.angus/angus-mail`) |
+| Browser | ClojureScript via shadow-cljs, small progressive-enhancement bundles (no SPA) |
+| Styles | Single file `resources/public/css/style.css` ("Swiss Technical" design), no preprocessor |
+| Tests | kaocha + ring-mock (clj), shadow-cljs `:node-test` (cljs) |
+| Quality | clj-kondo (lint), cljfmt (format) |
+| Build | tools.build uberjar → `target/site.jar` |
+| Tasks | `Makefile` |
+
+Toolchain: Clojure CLI 1.12, Java 21, Node ≥18.
+
+## Layout
+
+```
+deps.edn            Clojure deps + aliases (:dev :run :test :lint :fmt :build)
+shadow-cljs.edn     CLJS builds: :app (public script), :admin (editor script), :test (node tests)
+build.clj           uberjar build
+deploy/             server setup and releases (run on the server, except check-live.sh)
+  setup.sh          user, directories, env file, service, Nginx, firewall, SSH, updates; safe to rerun
+  site.service      sandboxed systemd unit
+  site.env.example  production variables, for /etc/site/site.env
+  nginx/            limits (http level), default server, port 80, HTTPS site, proxy snippet
+  install-release.sh  installs a jar, rolls back if /health fails (`site-install-release`)
+  import-content.sh   first fill of content and images (`site-import-content`)
+  check-live.sh     checks a running server from outside
+tests.edn           kaocha config
+Makefile            all workflow commands
+src/eliashauksson/
+  main.clj          -main, start-server
+  config.clj        env vars → config map (`from-env` is pure), startup checks
+  sitemap.clj       robots.txt and sitemap.xml (pure; `handler/sitemap-pages` gathers the pages)
+  site.clj          the public address (`base-url`) for canonical links, sitemap and previews; `site-name`, `profiles`
+  handler.clj       Reitit routes, static resources, 404 and 500 responses
+  i18n.clj          languages, localized paths, translation loading and lookup
+  content.clj       Markdown page text per language (English fallback)
+  entries.clj       projects + logbook entries: read, filter drafts, sort, fall back
+  frontmatter.clj   splits a content file into metadata and Markdown body
+  markdown.cljc     Markdown → Hiccup data, shared by server and browser
+  slug.cljc         title → slug for new entries, shared by server and browser
+  middleware.clj    security headers (CSP, nosniff, X-Frame-Options, HSTS in prod), exception catching, HEAD, body size limit and broken bodies
+  contact.clj       contact form validation (pure) and the spam log line
+  contact_handler.clj  contact requests: rate limits, used tokens, sending, logging
+  spam.clj          honeypot, length, repetition, entropy, disposable domain checks
+  form_token.clj    HMAC-signed, single-use form tokens
+  signing.clj       HMAC, SHA-256, random hex, constant-time compare
+  admin_session.clj signed admin session cookie, CSRF token, password and `next` checks (pure)
+  totp.clj          one-time codes (RFC 6238), base32; `-main` prints a new secret
+  second_factor.clj used codes and the global limit on wrong ones
+  admin_handler.clj admin login, logout, dashboard; `protected` and the endpoint wrappers for all admin routes
+  admin_editor.clj  editor requests: list, create, edit, preview, delete
+  admin_entry.clj   content file ⇄ editor form, validation, file names (pure)
+  admin_files.clj   lists, reads, writes and trashes content files; the only code that writes them
+  admin_media.clj   media manager requests: list, search, upload, rename, trash
+  admin_image.clj   image names, folders, content types, upload and rename rules (pure)
+  admin_media_files.clj  lists, saves, renames and trashes images; the only code that writes to `STATIC_DIR`
+  image_metadata.clj     removes metadata from uploaded images (JPEG, PNG, WebP, GIF), pure
+  media_search.cljc image search, shared by the media page and the editor's picker
+  rate_limit.clj    in-memory moving-window limiter
+  request.clj       client IP, rate limit key, cross-site check
+  mail.clj          builds and sends the contact mail over SMTP
+  text.clj          cleaning untrusted strings (trim, whitespace, invisible characters)
+  views/layout.clj  page shell: head, navbar (`nav-items`), footer
+  views/seo.clj     head tags for search engines and link previews: description, canonical, `hreflang` alternates, Open Graph, JSON-LD
+  views/home.clj    home hero
+  views/about.clj   about page: intro headline + profile text
+  views/contact.clj contact form and profile links
+  views/error.clj   404 and 500 page
+  views/admin.clj   admin login and dashboard, plus the admin page shell
+  views/admin_editor.clj  editor list, form with preview and image picker, delete confirmation
+  views/admin_media.clj   media page
+  views/entries.clj list and detail page parts shared by the next two
+  views/projects.clj  project list + detail
+  views/logbook.clj   logbook list + detail (links the related project)
+  client/main.cljs  entry point of `main.js`, the script on public pages (`init`)
+  client/admin.cljs entry point of `admin/admin.js`, loaded only by the admin editor
+  client/nav.cljs   mobile nav toggle
+  client/preview.cljs  admin editor's live preview (Hiccup → DOM)
+  client/editor_mode.cljs  admin editor's Preview toggle (write or split mode)
+  client/slug_hint.cljs    admin editor's address hint under the title
+  client/unsaved.cljs      admin editor: unsaved-changes warning, Ctrl/Cmd+S, browser backup
+  client/text_edit.cljs    admin editor: shortcuts, link on paste, list continuation, word count
+  client/image_drop.cljs   admin editor: upload pasted or dropped images
+  client/media_picker.cljs  admin editor's image picker: filter, insert, copy
+test/eliashauksson/ mirrors src/; *_test.clj, *_test.cljs and *_test.cljc (runs on both); temp_dir.clj is a helper for tests that write files, test_images.clj has sample image bytes
+test/fixtures/      content and static dirs for tests (tests don't depend on content/)
+content/<section>/<lang>/  projects and logbook entries (read at runtime), see README
+static/img/         content images, read from disk, served at /static/img/
+dev/user.clj        REPL helpers: (go), (halt)
+resources/translations/  UI strings (en.json, de.json); on the classpath, not served
+resources/content/<lang>/  page text in Markdown (about.md); on the classpath, not served
+resources/public/   static assets, served at /static/* (css/, images/, favicon.svg and .ico; js/ is build output, gitignored)
+scripts/pre-commit  git hook (fmt-check + lint), installed by `make hooks`
+tools/              Codex's review and writing scripts with their tests, the document check (python/)
+.claude/            settings, the stop hook (hooks/test-on-stop.sh) and the workflow's skills
+docs/               architecture.md, conventions.md, server.md; plans/ has the plan of every step
+out/                trials, logs and review diffs, gitignored
+.github/workflows/ci.yml  runs `make ci` on every push/PR
+```
+
+## How the app is wired
+
+### Handler, routes and pages
+
+- `handler/app` takes the config map and returns the full Ring handler; tests call it directly with ring-mock — no server needed.
+- Routes: `/` → 302 `/home`, `/de` and `/de/` → 302 `/de/home`, `/home`, `/about`, `/projects`, `/projects/:slug`, `/logbook`, `/logbook/:slug`, `/contact` (GET and POST) and their `/de/...` versions, `/health` (plain `ok`), `/robots.txt` and `/sitemap.xml` (built on every request), `/favicon.ico` (from `resources/public`), `/static/*` from `resources/public` and then from `STATIC_DIR` on disk, everything else the 404 page (including wrong methods, `OPTIONS` too). `HEAD` is answered like `GET` without the body but with its `Content-Length` (`middleware/wrap-head`, so handlers and the exception log see a `GET`); it must stay free of side effects, like `GET`.
+- Every route is added once per language (`i18n/path`: English unprefixed, German under `/de`); fixed pages are listed in `handler/pages`. Views receive `{:lang :text :about-md :nav-sections}`, plus `:entries` (lists) or `:entry` (details, logbook also `:related-project`). The handler does the file reading; views stay pure. look strings up with `i18n/t`, which throws on a missing key.
+- `handler/app` loads translations and page text (`resources/content/`) once, and fails if the languages' key sets differ, English page text is missing or the content directory doesn't exist. The REPL dev server rebuilds the handler per request, so page text edits show on reload; the jar needs a rebuild.
+- Page views return Hiccup; `layout/page` wraps them into a full document string. `:current-page` keyword drives the active nav link, `:path` (language-independent) the language switcher targets, `:nav-sections` which section links the navbar shows (only sections with entries); `:home` adds `body.home-page` (transparent navbar over hero) and hides the footer.
+- Add a page: view ns in `views/`, entry in `handler/pages`, entry in `layout/nav-items`, strings in both translation files (`<page>_title` and `<page>_description`), tests in `test/`.
+- Error pages (`views/error.clj`) use the normal layout and `error_<status>_*` strings. Outside a language route the language comes from the URL prefix (`i18n/lang-of-path`). `middleware/wrap-exceptions` logs anything thrown to stderr, answers with the 500 page (no details in the body) and falls back to plain text if that page fails too. It sits inside the security headers wrapper.
+
+### Search engines and link previews
+
+- Public pages tell search engines one address per page (`views/seo`, through `layout/page`): a canonical link on `site/base-url` (a constant; never with a query string) and `hreflang` alternates with `x-default` (English). Detail pages pass `:alternate-langs` from `entries/languages-with` (the languages with a file of their own), so a German page that fell back to English names the English one as canonical and lists no alternates; lists and fixed pages exist in every language. Error pages pass `:indexable? false`. The meta description comes from the `<page>_description` strings, or an entry's `summary` (none without one). The sitemap lists every fixed page in every language, a section's list in the languages whose navbar links it, and each entry only in the languages with a file of its own (`entries/entry-languages`), with the same alternates and no `lastmod` (an entry's `date` is its publication date). `robots.txt` disallows `/admin`. The favicon is "EH" drawn from rectangles in `public/favicon.svg` (no font, so it looks the same everywhere); `favicon.ico` (16/32/48), `images/favicon-96.png` and `images/apple-touch-icon.png` are rendered from it with ImageMagick. The home page (`:structured-data? true`) also carries `seo/structured-data`, schema.org JSON-LD naming the `WebSite` and the `Person` (with `site/profiles` as `sameAs`, the list the contact page links). Indexable pages also get Open Graph tags for link previews: `og:url` is the canonical, entries are `article`, and the image is a project's `cover_image` (only a site path or http(s) URL, made absolute) or else `public/images/og-default.jpg` (1200×630, cropped from the hero without metadata).
+
+### Content and Markdown
+
+- Projects and logbook entries are read from `CONTENT_DIR` on every request, so edits show without a restart. Rules (see `entries.clj`): drafts are hidden everywhere; lists are newest first, undated last; a list falls back to English only when the language has no entries in that section, a detail page falls back per slug; requested slugs are normalised (`/projects/Dynamo-Buffer` works); an invalid date or unreadable file logs a warning to stderr instead of failing. Bodies are rendered only on detail pages; only projects show `cover_image` and `links` (header buttons); both are checked with `markdown/safe-url?`.
+- `markdown/render` returns Hiccup data (headings to `###`, lists, fenced code, paragraphs, images, captioned images as `figure` for a line holding only `![alt](/static/img/... "Caption")`, links, bold, italic), never raw HTML. Link and image URLs go through a scheme allowlist (`safe-url?`). Unlike the Flask renderer, linked images (`[![alt](...)](...)`) are not supported.
+
+### Contact form
+
+- The contact form works without JavaScript. `contact_handler/submit` runs, in this order, and the first failure decides: body over 64 KB (413), cross-site (403), per-client limit of 2/min and 5/hour (429), then `contact/check` (honeypot, required fields, email, token valid and younger than 24 h, at least 3 s old, `spam/structural-reason`), token unused, global cap of 20/hour and 50/day (429), send. Spam is answered with the same `contact_send_error` as a failed send. A re-rendered form gets a new token that keeps the original load time (as in Flask), except after an expired or replayed one. `handler/app` needs `:secret-key`; `:clock` and `:send-mail` replace the real ones in tests.
+- Limits and used tokens live in memory: they reset on restart, and in the REPL dev server on every request (it rebuilds the handler). That is why `config/startup-checks` (secret, warnings) runs once in `main` and `user/go`, not in `handler/app`.
+
+### Admin: routes, editor and media
+
+- Admin routes `/admin`, `/admin/`, `/admin/login` (GET and POST) and `/admin/logout` (POST) exist only when `ADMIN_PASSWORD` is set; otherwise those URLs are the 404 page. They are English only, so they aren't in `handler/pages` or `i18n/path`. `admin_handler/log-in` runs: body over 16 KB (413), cross-site (403), 5/min and 20/hour per client (429), password, then the one-time code (only with `ADMIN_TOTP_SECRET`). Every response of a matched admin route has `Cache-Control: no-store` and `X-Robots-Tag: noindex, nofollow`. The dashboard lists published English entries only.
+- Editor routes, per section (`projects`, `logbook`): `/admin/<section>` (list with drafts, all languages), `/admin/<section>/new`, `/admin/<section>/:lang/:stem` and `.../delete`, each page GET and POST. A bad language or file name, or a missing file, is the 404 page. Every one goes through `admin-handler/protected`: without a session a GET redirects to the login; a POST needs a same-site request, a session and `csrf_token` (else 403). Any new admin route must use it, through `protected-endpoint` or `upload-endpoint`, which also turn away a POST without a session or from another site before reading its body. A save redirects to the file's own editor with `?done=saved` (which shows "View live" for published entries, using `admin-files/public-slug`); a delete redirects to the list with `?done=deleted`. The Preview button is a POST that renders the body without saving. There is no draft checkbox: the buttons send `action=draft` or `action=publish`, and only those change the state (`admin-entry/draft-after`); any other save keeps the stored one, and a new entry counts as a draft. The first button keeps the state, so Enter never publishes or unpublishes. The status pill and buttons show what is stored, not what was tried.
+- The editor writes to `CONTENT_DIR`. New files are `<date>-<slug>.md` and never overwrite. A new entry left without a slug gets one written into it, made from the title by `slug/slugify`, with `-2`, `-3`, … if a file of that section and language (drafts included) has it; unlike Flask, its address therefore has no date. Existing files without a slug keep the file name as their address. `slugify` is deliberately separate from `entries/clean-slug`, which reads existing names and URLs: changing that would move live pages. `client/slug_hint` keeps the address under the title current (it can't know about a number the server will add); edits keep the file name and language. Saves go through a `.<name>.md.tmp` file and an atomic move that keeps the permissions; saving never recreates a deleted file. Delete moves the file to `CONTENT_DIR/.trash/<section>/<lang>/<UTC stamp>-<file>` (gitignored, restored by hand). Saving rewrites the frontmatter in a fixed order: unknown fields are kept (`:extra`), but comments, lines without a `:` and empty known fields are dropped. Editor text loses control characters but keeps format characters (emoji joiners, soft hyphens).
+- Media routes: `/admin/media` (list; `?q=` searches, `?path=` shows one existing image on top, `?done=uploaded|renamed|deleted`) and POST `/admin/media/upload`, `.../rename`, `.../delete`. Images live in `STATIC_DIR/img/<section>/<folder>/`. Errors re-render the page; success redirects. A taken upload name gets `-2`, `-3`, …; a rename keeps the extension; trash has no confirmation page and moves to `CONTENT_DIR/.trash/media/<section>/<folder>/<UTC stamp>-<file>` (restored by hand). Uploads are limited to 5 MB (`admin-image/max-upload-bytes`); a larger one gets Ring's plain-text 413.
+- `upload-endpoint` parses multipart forms into memory and copies the text fields into `:form-params`, so `protected` and the "only `:form-params`" rule work unchanged; the file stays in `:multipart-params`. Ring's `:max-file-count` counts every part, text fields included.
+- The editor is writing-first: a sticky bar (buttons tied to the form with `form="entry-form"`, Save first so Enter saves), title and body, then the rest in `<details>`. The form is `display: contents` and a CSS grid places its parts: details and images in a sidebar from 1100px, one column below. The image picker is outside the form (inside it, Enter in the filter would save). Without the script it lists read-only Markdown snippets; `client/media_picker` adds the filter (`media_search.cljc`), Insert and Copy. Insert dispatches `input`, which the live preview listens for. The media page works entirely without JavaScript.
+- POST `/admin/media/paste` is the editor's upload for pasted or dropped images, through `upload-endpoint` and the same checks as the media page. It answers JSON (`{path, snippet}`, or 400 `{error}`); refusals before the handler (403, 413) are plain text, which `client/image_drop` explains itself. The server chooses the folder (`admin-image/paste-folder`: slug, else title, else `uploads`) and renames `image.<ext>` to `<date>-pasted.<ext>`. The script blocks saving while an upload runs. The new image appears in the picker after a reload.
+
+### Admin: the editor's script
+
+- The editor is the only admin page with a script (`views.admin/editor-page`): `/static/js/admin/admin.js`, a separate shadow-cljs build (`:admin`) with its own runtime. It is deliberately not a module of `:app`, which left much of the Markdown renderer's cljs.core code in the public script. Only `client/admin` may require editor-only code: anything `client/main` requires lands in the public bundle. `client/preview` renders the textarea with the shared `markdown/render` and builds the result with DOM calls (`createElement`, text nodes), never `innerHTML`. It renders once before it unhides the panel and hides the Preview button, so without a working bundle the server-side Preview button remains. Only then `client/editor_mode` shows the Preview toggle: it sets `editor-mode--write` (preview hidden) or `editor-mode--split` (preview beside the text from 1100px, below it on narrower screens; details folded), remembers the choice in `localStorage`, and reopens the details when a field in them is invalid. Preview links open in a new tab, to keep unsaved text.
+- `client/unsaved` compares the form with the fields' default values (what the server sent); the server marks a form it sent back unsaved (a preview or a rejected save) with `data-unsaved`. It keeps a copy in `localStorage` under `admin-backup:<path>`, written at once on submit, and offers it when a page shows something else; while the offer is open nothing overwrites it. A save removes its backup only through the pending key written on submit, only if the contents match, and then drops `?done=saved` from the address so a later visit can't remove a newer one. Backups stay in that browser after signing out.
+- `client/text_edit` edits are pure `(value, start, end)` functions; `apply!` writes the smallest change with `execCommand("insertText")` so undo keeps working (the media picker's Insert uses it too). There is no Tab indent or numbered-list continuation, because `markdown/render` has neither nested nor ordered lists. The textarea grows by CSS `field-sizing`, with a script fallback.
+
+### Browser code and styles
+
+- Browser behaviour hangs off `client/main.cljs` `init`. Keep logic in pure functions (like `nav/toggled-expanded`) so it is testable on Node; DOM wiring stays thin.
+- The Node tests use a fake DOM and an unoptimised build, so after changing DOM interop also check the release build in a browser.
+- The public pages' visible and screen reader text comes from the translation files, never from CSS `content` or a literal in a view (brand names and the like aside).
+- On phones the navbar links collapse behind the toggle. `style.css` undoes that under `@media (scripting: none)`, so they work with JavaScript turned off; a script that is enabled but fails to load still leaves them hidden.
+
+## Environment variables
+
+| Var | Default | Purpose |
+|---|---|---|
+| `PORT` | `3000` | HTTP port (Jetty binds 127.0.0.1); invalid values fail at startup |
+| `APP_ENV` | — | `production` enables HSTS |
+| `CONTENT_DIR` | `content` | Projects and logbook Markdown; startup fails if missing |
+| `STATIC_DIR` | `static` | Content images, served under `/static/` |
+| `SECRET_KEY` | random per start | Signs contact form tokens; at least 32 characters are required in production |
+| `ADMIN_PASSWORD` | — | Turns on `/admin`; production requires at least 24 characters, elsewhere a shorter one only warns |
+| `ADMIN_TOTP_SECRET` | — | Base32 secret for the admin's one-time codes (`make totp-secret`), at least 160 bits; production requires it with `ADMIN_PASSWORD`, elsewhere its absence only warns |
+| `MAIL_SERVER`, `MAIL_PORT` | — | SMTP server; an invalid port fails at startup |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` | — | SMTP login, used when both are set |
+| `MAIL_USE_TLS` | `1` | STARTTLS, required when on (no plain-text fallback); true is `1`/`true`/`yes`/`on` |
+| `MAIL_USE_SSL` | `0` | TLS from the start instead of STARTTLS |
+| `MAIL_DEFAULT_SENDER`, `MAIL_RECIPIENT` | `MAIL_USERNAME` | From and To of contact mails |
+
+Env vars are read from the process environment only (no `.env` loading yet). Without mail settings the app starts with a warning, and sending fails with a logged reason. `.env.example` lists the variables.
