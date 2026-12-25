@@ -3,13 +3,14 @@
   spam logging around the pure checks in `eliashauksson.contact`."
   (:require [eliashauksson.contact :as contact]
             [eliashauksson.form-token :as form-token]
+            [eliashauksson.log :as log]
             [eliashauksson.mail :as mail]
             [eliashauksson.middleware :as middleware]
             [eliashauksson.rate-limit :as rate-limit]
             [eliashauksson.request :as request]
+            [eliashauksson.responses :as responses]
             [eliashauksson.views.contact :as view]
-            [ring.middleware.params :as params]
-            [ring.util.response :as response]))
+            [ring.middleware.params :as params]))
 
 (def ^:private minute-ms (* 60 1000))
 (def ^:private hour-ms (* 60 minute-ms))
@@ -46,9 +47,7 @@
    :used-tokens (atom {})})
 
 (defn- log-spam [req reason email]
-  (binding [*out* *err*]
-    (println (contact/spam-log-line (request/client-ip req) (name reason) email))
-    (flush)))
+  (log/line (contact/spam-log-line (request/client-ip req) (name reason) email)))
 
 (defn- page
   "The contact page with a new token. `outcome` has the `:status` or `:error`
@@ -61,10 +60,9 @@
         since (if (and issued-at (not (contact/expired? issued-at now)))
                 issued-at
                 now)]
-    (-> (response/response
-         (view/render context (assoc outcome :token (form-token/issue secret since))))
-        (response/content-type "text/html; charset=utf-8")
-        (response/status status-code))))
+    (responses/html status-code
+                    (view/render context
+                                 (assoc outcome :token (form-token/issue secret since))))))
 
 (defn show [services context]
   (fn [_request]

@@ -7,7 +7,9 @@
             [eliashauksson.admin-handler :as admin]
             [eliashauksson.admin-image :as image]
             [eliashauksson.admin-media-files :as files]
+            [eliashauksson.log :as log]
             [eliashauksson.media-search :as media-search]
+            [eliashauksson.responses :as responses]
             [eliashauksson.views.admin-media :as view]
             [ring.util.codec :as codec]
             [ring.util.response :as response])
@@ -29,22 +31,20 @@
     (when (string? value) value)))
 
 (defn- log-change [action section folder file-name]
-  (binding [*out* *err*]
-    (println "admin media" action (str (name section) "/" folder "/" file-name))
-    (flush)))
+  (log/line "admin media" action (str (name section) "/" folder "/" file-name)))
 
 (defn- media-page
   "The media page, listing what `:query` matches. `page` adds to
   `view/render`'s options."
   [{:keys [static-dir]} csrf {:keys [query] :as page}]
   (let [query (media-search/clean-query query)]
-    (admin/html 200 (view/render
-                     (assoc page
-                            :csrf csrf
-                            :query query
-                            :images (filter #(media-search/matches?
-                                              (media-search/search-text %) query)
-                                            (files/list-images static-dir)))))))
+    (responses/html 200 (view/render
+                         (assoc page
+                                :csrf csrf
+                                :query query
+                                :images (filter #(media-search/matches?
+                                                  (media-search/search-text %) query)
+                                                (files/list-images static-dir)))))))
 
 (defn- done
   "Back to the media page, showing the folder and, if there is one, the image."

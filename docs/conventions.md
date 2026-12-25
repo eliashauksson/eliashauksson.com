@@ -11,6 +11,8 @@ The skill `step` and its `checks.md` say how they are used: name the ones a step
 - Fail fast and loudly: validate at boundaries, throw `ex-info` with a clear message and data.
 - Idiomatic Clojure: threading macros, destructuring, `cond->`, `some->`, sequence fns over loops. Prefer `clojure.core` / stdlib before adding deps; pin exact dep versions.
 - Code shared between server and browser goes in `.cljc`.
+- Log through `log.clj` (stderr), and answer with HTML or plain text through `responses.clj`.
+- Hide an element with the `hidden` attribute: one rule in `style.css` makes it win over every `display`.
 - Test behaviour, not implementation (`clojure.test` / `cljs.test`, plain `is`). Never mark a step done with failing or missing tests.
 - clj-kondo clean, cljfmt formatted. Consistency beats personal preference — match surrounding code.
 - When changing something Flask also did, check the old implementation (`flask-final`) and keep its security properties unless deliberately changed.

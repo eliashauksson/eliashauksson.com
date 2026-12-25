@@ -1,7 +1,8 @@
 (ns eliashauksson.middleware
   "Ring middleware shared by every route."
-  (:require [clojure.stacktrace :as stacktrace]
-            [clojure.string :as str]
+  (:require [clojure.string :as str]
+            [eliashauksson.log :as log]
+            [eliashauksson.responses :as responses]
             [ring.middleware.head :as head]))
 
 (def csp-directives
@@ -77,14 +78,10 @@
         response))))
 
 (def ^:private too-large-response
-  {:status 413
-   :headers {"Content-Type" "text/plain; charset=utf-8"}
-   :body "413 Content Too Large"})
+  (responses/plain-text 413 "413 Content Too Large"))
 
 (def ^:private broken-body-response
-  {:status 400
-   :headers {"Content-Type" "text/plain; charset=utf-8"}
-   :body "400 Bad Request"})
+  (responses/plain-text 400 "400 Bad Request"))
 
 (defn- read-up-to
   "At most `n` bytes of `body`, or `::broken` if it is malformed or cut off.
@@ -110,15 +107,10 @@
                            content (assoc :body (java.io.ByteArrayInputStream. content)))))))))
 
 (defn- log-failure [{:keys [request-method uri]} error]
-  (binding [*out* *err*]
-    (println "Request failed:" (str/upper-case (name request-method)) uri)
-    (stacktrace/print-cause-trace error)
-    (flush)))
+  (log/failure error "Request failed:" (str/upper-case (name request-method)) uri))
 
 (def ^:private last-resort-response
-  {:status 500
-   :headers {"Content-Type" "text/plain; charset=utf-8"}
-   :body "500 Internal Server Error"})
+  (responses/plain-text 500 "500 Internal Server Error"))
 
 (defn wrap-exceptions
   "Logs anything `handler` throws and answers with `(on-error request error)`.

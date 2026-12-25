@@ -15,16 +15,8 @@
 (defn- file-path [{:keys [section lang stem]}]
   (str (section-path section) "/" (name lang) "/" stem))
 
-(defn- csrf-field [csrf]
-  [:input {:type "hidden" :name "csrf_token" :value csrf}])
-
 (defn- public-path [section lang slug]
   (i18n/path lang (str "/" (name section) "/" slug)))
-
-(defn- flash [message]
-  (when message
-    [:div.admin-flashes
-     [:p.admin-flash.admin-flash--success {:role "status"} message]]))
 
 (defn- row-actions [{:keys [section lang slug draft? editable?] :as entry}]
   [:div.admin-row-actions
@@ -60,7 +52,7 @@
        [:div.admin-actions.admin-actions--compact
         [:a.btn {:href (str (section-path section) "/new")}
          "New " (single-names section)]]]
-      (flash message)
+      (admin/flashes {:message message})
       (if (seq entries)
         [:div.admin-table-wrap
          [:table.admin-table
@@ -77,8 +69,6 @@
     [:div.admin-field
      [:label {:for id} label]
      [:input (merge {:id id :name id :value (get form k)} attributes)]]))
-
-(def ^:private slug-pattern "[a-z0-9]+(-[a-z0-9]+)*")
 
 (def ^:private form-id
   "Ties the buttons in the bar to the form."
@@ -161,7 +151,7 @@
   (let [projects? (= :projects section)]
     [:form.admin-editor {:id form-id :method "post" :action action
                          :data-unsaved unsaved? :data-section (name section)}
-     (csrf-field csrf)
+     (admin/csrf-field csrf)
      [:div.admin-form.admin-editor-main
       [:div.admin-field.admin-editor-title
        [:label.visually-hidden {:for "title"} "Title"]
@@ -188,13 +178,13 @@
       [:div.admin-form
        ;; A new entry without one gets it from its title.
        (field form :slug (if (and projects? (not new?)) "Slug" "Slug (optional)")
-              {:pattern slug-pattern})
+              {:pattern slug/pattern})
        (field form :date "Date" {:type "date" :required true})
        (when new?
          (language-field section lang))
        (if projects?
          (field form :status "Status" {})
-         (field form :related_project "Related project" {:pattern slug-pattern}))
+         (field form :related_project "Related project" {:pattern slug/pattern}))
        (field form :summary "Summary" {})
        (field form :tags "Tags" {:placeholder "electronics, bikepacking"})
        (when projects?
@@ -268,7 +258,7 @@
    (str (if new? "New " "Edit ") (single-names section))
    [:section.admin-page.admin-page--editor
     (editor-bar options)
-    (flash message)
+    (admin/flashes {:message message})
     (when (seq errors)
       [:div.admin-flashes {:role "alert"}
        (for [error errors]
@@ -293,6 +283,6 @@
        [:p [:strong title]]
        [:p [:code file]]
        [:form.admin-actions {:method "post" :action action}
-        (csrf-field csrf)
+        (admin/csrf-field csrf)
         [:button.admin-danger-button {:type "submit"} "Move to trash"]
         [:a.admin-secondary-button {:href (section-path section)} "Cancel"]]]])))

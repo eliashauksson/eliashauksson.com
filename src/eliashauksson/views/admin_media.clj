@@ -4,12 +4,10 @@
             [eliashauksson.admin-image :as image]
             [eliashauksson.entries :as entries]
             [eliashauksson.media-search :as media-search]
+            [eliashauksson.slug :as slug]
             [eliashauksson.views.admin :as admin]))
 
 (def ^:private max-upload-mb (quot image/max-upload-bytes (* 1024 1024)))
-
-(defn- csrf-field [csrf]
-  [:input {:type "hidden" :name "csrf_token" :value csrf}])
 
 (defn- snippet-field [id snippet]
   [:div.admin-field
@@ -28,7 +26,7 @@
 (defn- upload-form [csrf {:keys [section folder]}]
   [:form.admin-form {:method "post" :action "/admin/media/upload"
                      :enctype "multipart/form-data"}
-   (csrf-field csrf)
+   (admin/csrf-field csrf)
    [:div.admin-grid
     [:div.admin-field
      [:label {:for "section"} "Section"]
@@ -39,7 +37,7 @@
     [:div.admin-field
      [:label {:for "folder"} "Folder"]
      [:input {:id "folder" :name "folder" :required true :value folder
-              :pattern image/folder-pattern :placeholder "dynamo-buffer"}]]]
+              :pattern slug/pattern :placeholder "dynamo-buffer"}]]]
    [:div.admin-field
     [:label {:for "file"} "Image"]
     [:input {:id "file" :type "file" :name "file" :required true
@@ -51,7 +49,7 @@
 (defn- image-fields
   "The CSRF token and the hidden fields that name an image."
   [csrf {:keys [section folder] file-name :name}]
-  (list (csrf-field csrf)
+  (list (admin/csrf-field csrf)
         [:input {:type "hidden" :name "section" :value (name section)}]
         [:input {:type "hidden" :name "folder" :value folder}]
         [:input {:type "hidden" :name "name" :value file-name}]))
@@ -110,12 +108,7 @@
      [:a.content-back {:href "/admin"} "Admin"]
      [:h1 "Media"]
      [:p "Upload, find, rename, and remove project and logbook images."]]
-    (when (or message error)
-      [:div.admin-flashes
-       (when message
-         [:p.admin-flash.admin-flash--success {:role "status"} message])
-       (when error
-         [:p.admin-flash.admin-flash--error {:role "alert"} error])])
+    (admin/flashes {:message message :error error})
     (when image
       (shown-image image))
     (upload-form csrf upload)

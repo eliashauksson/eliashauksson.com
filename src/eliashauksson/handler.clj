@@ -9,6 +9,7 @@
             [eliashauksson.entries :as entries]
             [eliashauksson.i18n :as i18n]
             [eliashauksson.middleware :as middleware]
+            [eliashauksson.responses :as responses]
             [eliashauksson.sitemap :as sitemap]
             [eliashauksson.views.about :as about]
             [eliashauksson.views.error :as error]
@@ -18,13 +19,8 @@
             [reitit.ring :as ring]
             [ring.util.response :as response]))
 
-(defn- html [body]
-  (-> (response/response body)
-      (response/content-type "text/html; charset=utf-8")))
-
 (defn- error-response [context status]
-  (-> (html (error/render context status))
-      (response/status status)))
+  (responses/html status (error/render context status)))
 
 (defn- request-context
   "The view context for an error outside a language route, where the language
@@ -47,8 +43,8 @@
 
 (defn- entry-list-handler [{:keys [content-dir]} section render context]
   (fn [_request]
-    (html (render (assoc context
-                         :entries (entries/list-entries content-dir section (:lang context)))))))
+    (let [found (entries/list-entries content-dir section (:lang context))]
+      (responses/html 200 (render (assoc context :entries found))))))
 
 (defn- entry-handler
   "Serves the entry named by the `:slug` path parameter, or a 404. `extras`
@@ -56,13 +52,15 @@
   [{:keys [content-dir]} section render context extras]
   (fn [{{:keys [slug]} :path-params}]
     (if-let [entry (entries/find-entry content-dir section (:lang context) slug)]
-      (html (render (merge context
-                           {:entry entry
-                            ;; A page that fell back to English is a copy of the
-                            ;; English one: search engines get pointed there.
-                            :alternate-langs (entries/languages-with
-                                              content-dir section (:slug entry))}
-                           (extras entry))))
+      (responses/html
+       200
+       (render (merge context
+                      {:entry entry
+                       ;; A page that fell back to English is a copy of the
+                       ;; English one: search engines get pointed there.
+                       :alternate-langs (entries/languages-with
+                                         content-dir section (:slug entry))}
+                      (extras entry))))
       (error-response context 404))))
 
 (defn- related-project [{:keys [content-dir]} lang {slug :related-project}]
@@ -88,7 +86,7 @@
                  (assoc-in (route page-path make-handler) [1 :post] (handler submit))))]
     (concat
      (for [[page-path render] pages]
-       (route page-path (fn [context] (fn [_] (html (render context))))))
+       (route page-path (fn [context] (fn [_] (responses/html 200 (render context))))))
      [(route "/contact"
              #(contact-handler/show contact %)
              #(contact-handler/submit contact %))
@@ -130,8 +128,7 @@
   (into [["/" (redirect-to "/home")]
          ["/de" (redirect-to "/de/home")]
          ["/de/" (redirect-to "/de/home")]
-         ["/health" {:get (fn [_] (-> (response/response "ok")
-                                      (response/content-type "text/plain")))}]
+         ["/health" (text-route "text/plain" (constantly "ok"))]
          ;; Browsers and crawlers ask for it at the root, whatever the page says.
          ["/favicon.ico" {:get (fn [_] (-> (response/resource-response "public/favicon.ico")
                                            (response/content-type "image/x-icon")))}]

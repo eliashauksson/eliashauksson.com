@@ -73,10 +73,12 @@
                      strip-controls)
            :extra {})))
 
+(def ^:private slug-regex (re-pattern slug/pattern))
+
 (defn- valid-slug? [s]
   ;; The length first: a very long match would overflow the stack.
   (boolean (and (<= (count s) 300)
-                (re-matches #"[a-z0-9]+(-[a-z0-9]+)*" s))))
+                (re-matches slug-regex s))))
 
 (defn- valid-date? [s]
   (and (boolean (re-matches #"\d{4}-\d{2}-\d{2}" s))

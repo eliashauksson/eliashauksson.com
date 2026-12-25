@@ -24,6 +24,8 @@
 }
 
 * { box-sizing: border-box; }
+/* Wins over every rule that sets its own `display`. */
+[hidden] { display: none !important; }
 html, body { height: 100%; }
 body {
   margin: 0;
@@ -39,12 +41,31 @@ body {
 main.container { flex: 1; }
 
 /* ─── Animated underline ─── */
-.u-link { position: relative; text-decoration: none; color: inherit; cursor: pointer; }
-.u-link::after {
-  content: ""; position: absolute; left: 0; bottom: -4px;
-  height: 1px; width: 0%; background: currentColor; transition: width .28s ease;
+.nav-right a,
+.content-back,
+.content-detail__meta a,
+.error-page a { position: relative; text-decoration: none; }
+.nav-right a::after,
+.content-back::after,
+.content-detail__meta a::after,
+.error-page a::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -4px;
+  height: 1px;
+  width: 0%;
+  background: currentColor;
+  transition: width .28s ease;
 }
-.u-link:hover::after, .u-link.active::after { width: 100%; }
+.nav-right a:hover::after,
+.nav-right a.active::after,
+.content-back:hover::after,
+.content-detail__meta a:hover::after,
+.error-page a:hover::after { width: 100%; }
+/* On its own: a browser that doesn't know `:focus-visible` drops the whole
+   rule. */
+.error-page a:focus-visible::after { width: 100%; }
 
 /* ─── Navbar ─── */
 .navbar {
@@ -97,24 +118,8 @@ main.container { flex: 1; }
   margin: 0;
   padding: 0;
 }
-.nav-right a {
-  color: var(--faint);
-  text-decoration: none;
-  position: relative;
-}
+.nav-right a { color: var(--faint); }
 .nav-right a.active { color: var(--ink); }
-.nav-right a::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: -4px;
-  height: 1px;
-  width: 0%;
-  background: currentColor;
-  transition: width .28s ease;
-}
-.nav-right a:hover::after,
-.nav-right a.active::after { width: 100%; }
 
 .language-switcher {
   display: flex;
@@ -236,8 +241,6 @@ main.container { flex: 1; }
   font-size: 11px;
   line-height: 1.5;
   color: rgba(255,255,255,.85);
-  background: none;
-  padding: 0;
 }
 
 /* ─── Index pages ─── */
@@ -352,20 +355,7 @@ main.container { flex: 1; }
   letter-spacing: 1px;
   color: var(--faint);
   margin-bottom: 30px;
-  text-decoration: none;
-  position: relative;
 }
-.content-back::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: -4px;
-  height: 1px;
-  width: 0%;
-  background: currentColor;
-  transition: width .28s ease;
-}
-.content-back:hover::after { width: 100%; }
 
 .content-detail__meta {
   display: flex;
@@ -378,22 +368,7 @@ main.container { flex: 1; }
   text-transform: uppercase;
   color: var(--faint);
 }
-.content-detail__meta a {
-  color: var(--faint);
-  text-decoration: none;
-  position: relative;
-}
-.content-detail__meta a::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: -4px;
-  height: 1px;
-  width: 0%;
-  background: currentColor;
-  transition: width .28s ease;
-}
-.content-detail__meta a:hover::after { width: 100%; }
+.content-detail__meta a { color: var(--faint); }
 .content-detail__status { color: var(--ink); }
 
 .content-detail h1 {
@@ -536,7 +511,6 @@ main.container { flex: 1; }
 .form-row input,
 .form-row textarea {
   width: 100%;
-  box-sizing: border-box;
   padding: 12px 14px;
   border: 1px solid var(--field);
   border-radius: 0;
@@ -547,7 +521,7 @@ main.container { flex: 1; }
 }
 .form-row textarea { min-height: 150px; resize: vertical; line-height: 1.6; }
 .form-row input:focus,
-.form-row textarea:focus { outline: none; border-color: var(--ink); box-shadow: none; }
+.form-row textarea:focus { outline: none; border-color: var(--ink); }
 
 .form-actions { margin-top: 4px; }
 .btn {
@@ -564,7 +538,7 @@ main.container { flex: 1; }
   text-transform: uppercase;
   transition: background .18s ease;
 }
-.btn:hover { background: var(--btn-hover); filter: none; }
+.btn:hover { background: var(--btn-hover); }
 .btn:active { transform: translateY(1px); }
 a.btn { display: inline-block; text-decoration: none; }
 .btn--ghost {
@@ -576,7 +550,6 @@ a.btn { display: inline-block; text-decoration: none; }
 
 .alert {
   padding: 14px 16px;
-  border-radius: 0;
   margin-bottom: 24px;
   font-family: var(--mono);
   font-size: 13px;
@@ -613,7 +586,6 @@ a.btn { display: inline-block; text-decoration: none; }
   transition: background .18s ease;
 }
 .contact__socials a:hover { background: var(--hover); }
-.contact__socials svg { display: none; }
 .social__label { color: var(--faint); }
 .social__arrow { color: var(--ink); }
 
@@ -689,22 +661,9 @@ a.btn { display: inline-block; text-decoration: none; }
 .error-page p { margin: 0 0 8px; }
 .error-page a {
   color: var(--ink);
-  text-decoration: none;
-  position: relative;
   padding: 6px;
 }
-.error-page a::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: -6px;
-  width: 0%;
-  height: 1px;
-  background: var(--ink);
-  transition: width 0.28s ease;
-}
-.error-page a:hover::after,
-.error-page a:focus-visible::after { width: 100%; }
+.error-page a::after { bottom: -6px; }
 
 /* ─── Responsive ─── */
 @media (max-width: 700px) {
@@ -915,29 +874,25 @@ a.btn { display: inline-block; text-decoration: none; }
   font-size: 20px;
 }
 
-.admin-latest,
-.admin-media-list {
+.admin-latest {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-.admin-latest li,
-.admin-media-list li {
+.admin-latest li {
   display: grid;
   gap: 4px;
   padding: 12px 0;
   border-top: 1px solid var(--hairline);
 }
 
-.admin-latest li:first-child,
-.admin-media-list li:first-child {
+.admin-latest li:first-child {
   border-top: none;
 }
 
 .admin-latest span,
 .admin-latest time,
-.admin-media-list span,
 .admin-muted,
 .admin-help {
   color: var(--muted);
@@ -981,12 +936,6 @@ a.btn { display: inline-block; text-decoration: none; }
   min-width: 0;
 }
 
-.admin-search--stacked {
-  display: grid;
-  align-items: stretch;
-  margin-bottom: 16px;
-}
-
 .admin-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1010,7 +959,6 @@ a.btn { display: inline-block; text-decoration: none; }
 .admin-panel input,
 .admin-search input {
   width: 100%;
-  box-sizing: border-box;
   padding: 10px 12px;
   border: 1px solid var(--hairline);
   border-radius: 8px;
@@ -1069,8 +1017,7 @@ a.btn { display: inline-block; text-decoration: none; }
   gap: 10px;
 }
 
-.admin-row-actions a,
-.admin-media-list a {
+.admin-row-actions a {
   color: var(--ink);
   text-underline-offset: 3px;
 }
@@ -1137,11 +1084,6 @@ a.btn { display: inline-block; text-decoration: none; }
 
 .admin-backup p { margin: 0; }
 
-.admin-backup[hidden],
-[data-save-state][hidden] {
-  display: none;
-}
-
 /* One column: title and text, details, images, preview. */
 .admin-editor-layout {
   display: grid;
@@ -1188,13 +1130,6 @@ a.btn { display: inline-block; text-decoration: none; }
 
 .admin-editor-details[open] summary { margin-bottom: 14px; }
 
-/* Their display rules would otherwise win over the hidden attribute. */
-.admin-preview[hidden],
-[data-preview-button][hidden],
-[data-preview-toggle][hidden] {
-  display: none;
-}
-
 /* The mode classes are set by the script, so without JavaScript a requested
    preview always shows. */
 .admin-page--editor.editor-mode--write .admin-preview { display: none; }
@@ -1239,14 +1174,6 @@ a.btn { display: inline-block; text-decoration: none; }
 
 .admin-media-picker .admin-picker-filter {
   margin-bottom: 12px;
-}
-
-/* These set their own `display`, which would override `hidden`. */
-.admin-picker-item[hidden],
-.admin-picker-filter[hidden],
-[data-media-insert][hidden],
-[data-media-copy][hidden] {
-  display: none;
 }
 
 .admin-uploaded-media {

@@ -145,7 +145,9 @@
     ("k" "K") insert-link
     nil))
 
-(defn- on-selection [textarea edit]
+(defn on-selection
+  "What `(edit value start end)` returns for the textarea's text and selection."
+  [textarea edit]
   (edit (.-value textarea) (.-selectionStart textarea) (.-selectionEnd textarea)))
 
 (defn- key-down! [textarea event]

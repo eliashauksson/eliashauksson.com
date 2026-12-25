@@ -45,6 +45,6 @@
     (is (:allowed? (limiter "a" 5)) "a was forgotten")))
 
 (deftest a-flood-of-addresses-shuts-nobody-out
-  (let [limiter (rate-limit/limiter [{:max 2 :window-ms 3600000}])]
-    (is (every? :allowed? (map #(limiter (str "flood-" %) %) (range 12000))))
-    (is (:allowed? (limiter "admin" 12000)))))
+  (let [limiter (rate-limit/limiter [{:max 2 :window-ms 3600000}] 100)]
+    (is (every? :allowed? (map #(limiter (str "flood-" %) %) (range 120))))
+    (is (:allowed? (limiter "admin" 120)))))

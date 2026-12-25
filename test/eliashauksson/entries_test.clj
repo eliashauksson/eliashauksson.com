@@ -1,7 +1,9 @@
 (ns eliashauksson.entries-test
   (:require [clojure.java.io :as io]
             [clojure.test :refer [deftest is]]
-            [eliashauksson.entries :as entries])
+            [eliashauksson.entries :as entries]
+            [eliashauksson.frontmatter :as frontmatter]
+            [eliashauksson.temp-dir :as temp-dir])
   (:import (java.time LocalDate)))
 
 (def ^:private fixtures "test/fixtures/content")
@@ -87,6 +89,52 @@
 (deftest reports-visible-sections
   (binding [*err* (java.io.StringWriter.)]
     (is (= #{:projects :logbook} (entries/visible-sections fixtures :de)))))
+
+(defn- with-files
+  "Calls `(f dir)` with a content directory that holds `files`, pairs of path
+  and text."
+  [files f]
+  (let [dir (temp-dir/create)]
+    (try
+      (doseq [[path text] files]
+        (let [file (io/file dir path)]
+          (io/make-parents file)
+          (spit file text)))
+      (f dir)
+      (finally (temp-dir/delete! dir)))))
+
+(defn- counting-parses
+  "What `f` returns, and how many files it parsed."
+  [f]
+  (let [parses (atom 0)
+        parse frontmatter/parse]
+    (with-redefs [frontmatter/parse (fn [source]
+                                      (swap! parses inc)
+                                      (parse source))]
+      (let [result (f)]
+        [result @parses]))))
+
+(deftest the-navbar-reads-one-file-per-section
+  (with-files (for [section ["projects" "logbook"], n ["a" "b" "c"]]
+                [(str section "/en/" n ".md") "Text"])
+    (fn [dir]
+      (is (= [#{:projects :logbook} 2]
+             (counting-parses #(entries/visible-sections dir :en)))))))
+
+(deftest a-section-with-only-drafts-is-not-visible
+  (with-files {"projects/en/a.md" "---\ndraft: true\n---"
+               "projects/en/b.md" "Visible"
+               "logbook/en/a.md" "---\ndraft: true\n---"}
+    (fn [dir]
+      (is (= #{:projects} (entries/visible-sections dir :en)))
+      (is (= #{:projects} (entries/visible-sections dir :de))))))
+
+(deftest looking-for-languages-stops-at-the-entry
+  (with-files (for [lang ["en" "de"], n ["a" "b" "c"]]
+                [(str "projects/" lang "/" n ".md") "Text"])
+    (fn [dir]
+      (is (= [#{:en :de} 2]
+             (counting-parses #(entries/languages-with dir :projects "a")))))))
 
 (deftest unreadable-files-are-skipped
   (let [dir (.toFile (java.nio.file.Files/createTempDirectory

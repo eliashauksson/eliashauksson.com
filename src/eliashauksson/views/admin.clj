@@ -37,6 +37,19 @@
   [title & content]
   (document title "/static/js/admin/admin.js" content))
 
+(defn csrf-field [csrf]
+  [:input {:type "hidden" :name "csrf_token" :value csrf}])
+
+(defn flashes
+  "What was just done and what went wrong, or nil without either."
+  [{:keys [message error]}]
+  (when (or message error)
+    [:div.admin-flashes
+     (when message
+       [:p.admin-flash.admin-flash--success {:role "status"} message])
+     (when error
+       [:p.admin-flash.admin-flash--error {:role "alert"} error])]))
+
 (defn render-login
   "`:error` is a message to show; `:next` is the path to go to after logging
   in; `:two-factor?` asks for a one-time code too."
@@ -45,9 +58,7 @@
         [:section.admin-page.admin-page--narrow
          [:header.admin-header
           [:h1 "Admin Login"]]
-         (when error
-           [:div.admin-flashes
-            [:p.admin-flash.admin-flash--error {:role "alert"} error]])
+         (flashes {:error error})
          [:form.admin-form {:method "post" :action "/admin/login"}
           (when next-path
             [:input {:type "hidden" :name "next" :value next-path}])
@@ -86,7 +97,7 @@
            [:h1 "Admin"]
            [:p "Published content."]]
           [:form {:method "post" :action "/admin/logout"}
-           [:input {:type "hidden" :name "csrf_token" :value csrf}]
+           (csrf-field csrf)
            [:button.admin-link-button {:type "submit"} "Sign out"]]]
          [:div.admin-actions
           [:a.btn {:href "/admin/projects/new"} "New project"]

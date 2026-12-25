@@ -7,6 +7,7 @@
             [clojure.string :as str]
             [eliashauksson.frontmatter :as frontmatter]
             [eliashauksson.i18n :as i18n]
+            [eliashauksson.log :as log]
             [eliashauksson.markdown :as markdown])
   (:import (java.io File IOException)
            (java.time LocalDate)
@@ -17,8 +18,7 @@
 (def ^:private draft-values #{"1" "true" "yes" "on"})
 
 (defn- warn [& message]
-  (binding [*out* *err*]
-    (apply println "WARN" message)))
+  (apply log/line "WARN" message))
 
 (defn clean-slug
   "Reduces `s` to the lower-case URL form of a slug. May return \"\"."
@@ -118,19 +118,24 @@
 
 (defn- read-section
   "The visible entries of one language, in file name order. A missing directory
-  has none."
+  has none. Lazy: a file is read when its entry is needed."
   [content-dir section lang]
   (check-known section lang)
   (->> (markdown-files (io/file content-dir (name section) (name lang)))
        (keep #(read-entry section lang %))))
 
-(defn list-entries
-  "The entries to list for `lang`, newest first. A language without any entries
-  in the section gets the whole default-language list instead."
+(defn- listed
+  "The entries to list for `lang`, in file name order, or nil without any. A
+  language without entries in the section gets the whole default-language list
+  instead. Lazy."
   [content-dir section lang]
-  (newest-first
-   (or (seq (read-section content-dir section lang))
-       (read-section content-dir section i18n/default-lang))))
+  (some #(seq (read-section content-dir section %))
+        (distinct [lang i18n/default-lang])))
+
+(defn list-entries
+  "The entries to list for `lang`, newest first, by the rule of `listed`."
+  [content-dir section lang]
+  (newest-first (listed content-dir section lang)))
 
 (defn find-entry
   "The entry with `slug` in `lang`, else in the default language, else nil."
@@ -156,11 +161,16 @@
 (defn languages-with
   "The languages that have the entry with `slug` in their own files."
   [content-dir section slug]
-  (get (entry-languages content-dir section) (clean-slug slug) #{}))
+  (let [slug (clean-slug slug)]
+    (into #{}
+          (filter (fn [lang]
+                    (some #(= slug (:slug %)) (read-section content-dir section lang))))
+          i18n/languages)))
 
 (defn visible-sections
-  "The sections that have something to list in `lang`."
+  "The sections that have something to list in `lang`. Every page asks this for
+  its navbar, so it reads no further than the first visible entry."
   [content-dir lang]
   (into #{}
-        (filter #(seq (list-entries content-dir % lang)))
+        (filter #(listed content-dir % lang))
         sections))

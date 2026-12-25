@@ -8,7 +8,9 @@
             [eliashauksson.admin-media-files :as media-files]
             [eliashauksson.entries :as entries]
             [eliashauksson.i18n :as i18n]
+            [eliashauksson.log :as log]
             [eliashauksson.markdown :as markdown]
+            [eliashauksson.responses :as responses]
             [eliashauksson.views.admin-editor :as view]
             [ring.util.response :as response])
   (:import (java.time Instant LocalDate ZoneOffset)))
@@ -25,9 +27,7 @@
 (def ^:private exists-message "A file with that name already exists.")
 
 (defn- log-change [action section lang stem]
-  (binding [*out* *err*]
-    (println "admin" action (str (name section) "/" (name lang) "/" stem ".md"))
-    (flush)))
+  (log/line "admin" action (str (name section) "/" (name lang) "/" stem ".md")))
 
 (defn- parse-lang [s]
   (some #(when (= s (name %)) %) i18n/languages))
@@ -40,19 +40,19 @@
 
 (defn- list-entries [section]
   (fn [{:keys [content-dir]} {:keys [query-params]} _csrf]
-    (admin/html 200 (view/render-list
-                     {:section section
-                      :entries (files/list-files content-dir section)
-                      :message (done-messages (get query-params "done"))}))))
+    (responses/html 200 (view/render-list
+                         {:section section
+                          :entries (files/list-files content-dir section)
+                          :message (done-messages (get query-params "done"))}))))
 
 (defn- editor
   "The editor page. `page` adds to `view/render-editor`'s options."
   [{:keys [static-dir]} {:keys [uri]} csrf page]
-  (admin/html 200 (view/render-editor
-                   (assoc page
-                          :csrf csrf
-                          :action uri
-                          :images (media-files/list-images static-dir)))))
+  (responses/html 200 (view/render-editor
+                       (assoc page
+                              :csrf csrf
+                              :action uri
+                              :images (media-files/list-images static-dir)))))
 
 (defn- preview? [{params :form-params}]
   (= "preview" (get params "action")))
@@ -167,13 +167,13 @@
 
 (defn- confirm-delete [section]
   (fn [_admin {:keys [uri]} csrf {:keys [stem current]}]
-    (admin/html 200 (view/render-delete
-                     {:section section
-                      :csrf csrf
-                      :action uri
-                      :title (or (not-empty (:title current))
-                                 (entries/title-from-slug stem))
-                      :file (str stem ".md")}))))
+    (responses/html 200 (view/render-delete
+                         {:section section
+                          :csrf csrf
+                          :action uri
+                          :title (or (not-empty (:title current))
+                                     (entries/title-from-slug stem))
+                          :file (str stem ".md")}))))
 
 (defn- delete-entry [section not-found]
   (fn [{:keys [content-dir clock]} request _csrf {:keys [lang stem]}]

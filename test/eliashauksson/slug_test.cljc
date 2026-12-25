@@ -20,6 +20,13 @@
       (is (re-matches #"[a-z0-9]+(-[a-z0-9]+)*" made) title)
       (is (<= (count made) slug/max-chars)))))
 
+(deftest the-pattern-allows-single-hyphens-between-letters-and-numbers
+  (let [slug? #(some? (re-matches (re-pattern slug/pattern) %))]
+    (doseq [good ["a" "123" "a-b2" "a-b-c"]]
+      (is (slug? good) good))
+    (doseq [bad ["a--b" "-a" "A" "a_b" ""]]
+      (is (not (slug? bad)) (pr-str bad)))))
+
 (deftest a-taken-slug-gets-a-number
   (is (= "a" (slug/unused "a" #{})))
   (is (= "a-2" (slug/unused "a" #{"a"})))

@@ -5,9 +5,11 @@
   (:require [eliashauksson.admin-session :as session]
             [eliashauksson.entries :as entries]
             [eliashauksson.i18n :as i18n]
+            [eliashauksson.log :as log]
             [eliashauksson.middleware :as middleware]
             [eliashauksson.rate-limit :as rate-limit]
             [eliashauksson.request :as request]
+            [eliashauksson.responses :as responses]
             [eliashauksson.second-factor :as second-factor]
             [eliashauksson.views.admin :as view]
             [ring.middleware.cookies :as cookies]
@@ -61,20 +63,11 @@
     (when (session/valid? signing-key value (clock))
       value)))
 
-(defn html [status body]
-  (-> (response/response body)
-      (response/content-type "text/html; charset=utf-8")
-      (response/status status)))
-
 (defn- log-login [request & parts]
-  (binding [*out* *err*]
-    (apply println "admin login" (str "ip=" (request/client-ip request)) parts)
-    (flush)))
+  (apply log/line "admin login" (str "ip=" (request/client-ip request)) parts))
 
 (def ^:private forbidden-response
-  {:status 403
-   :headers {"Content-Type" "text/plain; charset=utf-8"}
-   :body "403 Forbidden"})
+  (responses/plain-text 403 "403 Forbidden"))
 
 (defn- csrf-valid? [{:keys [signing-key]} current {params :form-params}]
   (session/csrf-valid? signing-key current (get params "csrf_token")))
@@ -103,19 +96,19 @@
 (defn- dashboard [{:keys [content-dir]} _request csrf]
   (let [[projects logbook] (map #(entries/list-entries content-dir % i18n/default-lang)
                                 [:projects :logbook])]
-    (html 200 (view/render-dashboard
-               {:csrf csrf
-                :projects projects
-                :logbook logbook
-                :latest (entries/newest-first (concat projects logbook))}))))
+    (responses/html 200 (view/render-dashboard
+                         {:csrf csrf
+                          :projects projects
+                          :logbook logbook
+                          :latest (entries/newest-first (concat projects logbook))}))))
 
 (defn- show-login [{:keys [check-code] :as admin} {:keys [query-params] :as request}]
   (if (current-session admin request)
     (response/redirect "/admin")
     (let [next-path (get query-params "next")]
-      (html 200 (view/render-login
-                 {:next (when next-path (session/safe-next next-path))
-                  :two-factor? (some? check-code)})))))
+      (responses/html 200 (view/render-login
+                           {:next (when next-path (session/safe-next next-path))
+                            :two-factor? (some? check-code)})))))
 
 (defn- refusal
   "Why these credentials aren't accepted, or nil if they are. The code is only
@@ -134,9 +127,10 @@
    {params :form-params :as request}]
   (let [next-path (session/safe-next (get params "next"))
         failed (fn [status error]
-                 (html status (view/render-login {:error error
-                                                  :next next-path
-                                                  :two-factor? (some? check-code)})))]
+                 (responses/html status (view/render-login
+                                         {:error error
+                                          :next next-path
+                                          :two-factor? (some? check-code)})))]
     ;; Before the limit, so that another site can't use up the admin's attempts.
     (if (request/cross-site? request)
       (failed 403 "Sign in from this site.")
