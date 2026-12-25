@@ -50,7 +50,7 @@ check_document() { # check_document <path>
     is_plain_path "$1" || die "$1 is outside the repository, behind a link, or not written as a plain path"
     # Rules for models, and code. ADAPT: the project's other files that are not for Codex.
     case $1 in
-        CLAUDE.md | .claude/* | tools/codex-writer.md | src/* | test/* | resources/* | content/*) die "$1 is not for Codex to write" ;;
+        CLAUDE.md | .claude/* | tools/codex-writer.md | src/* | test/*) die "$1 is not for Codex to write" ;;
         # Claude writes these: records, plans, rules and the workflow's own file.
         STATUS.md | HISTORY.md | PLAN.md | IMPLEMENTATION.md | development-workflow.md | docs/conventions.md | \
             docs/architecture.md | docs/server.md | \

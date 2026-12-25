@@ -1,6 +1,6 @@
 # Working on eliashauksson.com
 
-Personal website of Elías Hauksson in Clojure with small ClojureScript scripts, live at eliashauksson.com. The old Flask site: tag `flask-final`.
+Personal website of Elías Hauksson in Clojure with ClojureScript scripts, live at eliashauksson.com. The old Flask site: tag `flask-final`.
 
 **The repository is public.** Never put secrets, or drafts and images from the server, in a commit or Codex task. The server has the real content; `content/` and `static/img/` are for development.
 
@@ -59,7 +59,7 @@ If a script fails later (expiry, exhausted quota), go on without Codex in the sa
 - **Reviewed at `high`:** admin login, sessions and codes; files and images the admin writes; the contact form, `spam` and rate limits; `middleware`; `markdown`; `deploy/`
 - **Rules that exist twice:** Conventions, "Kept in step by hand"
 - **Config files:** `.env.example`, `deploy/site.env.example`
-- **Interface text:** `resources/translations/en.json` and `de.json`; the admin is English only, in its views. Codex doesn't write `content/` or `resources/content/`.
+- **Interface text:** `resources/translations/en.json` and `de.json`; the admin is English only, in its views. Codex also writes `content/` and `resources/content/` (about page).
 - **Docs:** new namespaces go into the layout in `docs/architecture.md`.
 - **README pictures:** none, so skip check 8's picture rules.
 - **A look:** `make run`, then the page on http://127.0.0.1:3000. After changing DOM code, check this release build in a browser: the Node tests use a fake DOM.

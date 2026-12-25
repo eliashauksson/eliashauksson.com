@@ -267,8 +267,6 @@ test_arguments() {
     refused "is not for Codex to write" s1 "$task" src/notes.md
     refused "is not for Codex to write" s1 "$task" src/new.md
     refused "is not for Codex to write" s1 "$task" test/fixtures/content/projects/en/a.md
-    refused "is not for Codex to write" s1 "$task" resources/content/en/about.md
-    refused "is not for Codex to write" s1 "$task" content/projects/en/a.md
     refused "is not for Codex to write" s1 "$task" CLAUDE.md
     refused "is not for Codex to write" s1 "$task" tools/codex-writer.md
     local document
@@ -312,6 +310,9 @@ test_arguments() {
     "$script" --check s1 "$task" README.md >"$root/output" 2>&1 || status=$?
     check "--check passes" [ "$status" -eq 0 ]
     check "--check says so" has "$root/output" "check only"
+    status=0
+    "$script" --check s1 "$task" content/projects/en/a.md resources/content/en/about.md >"$root/output" 2>&1 || status=$?
+    check "the site's own texts are Codex's to write" [ "$status" -eq 0 ]
     check "--check keeps the results" [ "$(cat "$results"/readme.{patch,answer.md,log})" = $'mine\nmine\nmine' ]
 
     rm -rf "$root/elsewhere"
