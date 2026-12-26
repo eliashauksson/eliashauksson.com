@@ -12,7 +12,7 @@ Clojure CLI 1.12+, Java 21, Node 18+.
 
 ```bash
 make deps     # download dependencies
-make hooks    # install the pre-commit hook (format + lint)
+make hooks    # switch on the git hooks (no commits on main, format + lint)
 make run      # http://127.0.0.1:3000
 ```
 
