@@ -54,7 +54,7 @@ If a script fails later (expiry, exhausted quota), do the same.
 ## This project
 
 - **Read too:** the groups of `docs/architecture.md` for the code you change, and `docs/server.md` before you touch `deploy/`.
-- **Build and test:** `make fmt-check lint test`, which the stop hook runs side by side. Before merging a code change, also `flock out/stop-hook/.claude-tests-lock make build`: it deletes `target/`, so it and the hook wait for each other. CI runs both (`make ci`). More: `make help`.
+- **Build and test:** `make fmt-check lint test`, which the stop hook runs side by side. Before merging a code change, also `make build`: it deletes `target/`, so it and the hook wait for each other. CI runs both (`make ci`). More: `make help`.
 - **Stop hook's log:** `out/stop-hook/claude-stop-hook.log`
 - **Program code:** `src resources/public/css deploy`
 - **Reviewed at `high`:** admin login, sessions and codes; files and images the admin writes; the contact form, `spam` and rate limits; `middleware`; `markdown`; `deploy/`

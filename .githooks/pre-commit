@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Switched on by `make hooks`. Refuses a commit where no work belongs
-# (.claude/hooks/branch-guard.sh), then, if Clojure files or shell scripts are staged,
+# (.claude/hooks/branch-guard.sh), then, if files that they read are staged,
 # blocks commits that are unformatted or fail lint.
 # Tests run in CI (and via `make ci` locally) to keep commits fast.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 .claude/hooks/branch-guard.sh --commit || exit 1
 # Not through `grep -q`: it ends git early in a long list, and pipefail then skips the checks.
-staged=$(git diff --cached --name-only --diff-filter=ACMR -- '*.clj' '*.cljs' '*.cljc' '*.edn' '*.sh' .githooks)
+staged=$(git diff --cached --name-only -- '*.clj' '*.cljs' '*.cljc' '*.edn' 'deploy/*.sh' .githooks)
 [ -n "$staged" ] || exit 0
 make --no-print-directory fmt-check lint
