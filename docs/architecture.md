@@ -101,9 +101,9 @@ dev/user.clj        REPL helpers: (go), (halt)
 resources/translations/  UI strings (en.json, de.json); on the classpath, not served
 resources/content/<lang>/  page text in Markdown (about.md); on the classpath, not served
 resources/public/   static assets, served at /static/* (css/, images/, favicon.svg and .ico; js/ is build output, gitignored)
-scripts/pre-commit  git hook (fmt-check + lint), installed by `make hooks`
-tools/              Codex's review and writing scripts with their tests, the document check (python/)
-.claude/            settings, the stop hook (hooks/test-on-stop.sh) and the workflow's skills
+.githooks/          git hook (branch guard, fmt-check + lint), switched on by `make hooks`
+tools/              Codex's review and writing scripts, the document check (python/), and the tests of these and of the hooks
+.claude/            settings, the branch guard and the stop hook (hooks/) and the workflow's skills
 docs/               architecture.md, conventions.md, server.md; plans/ has the plan of every step
 out/                trials, logs and review diffs, gitignored
 .github/workflows/ci.yml  runs `make ci` on every push/PR

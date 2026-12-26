@@ -44,7 +44,7 @@ lint: lint-sh ## Lint with clj-kondo and shellcheck
 
 # CI must have shellcheck; elsewhere it is skipped when not installed.
 lint-sh:
-	@if command -v shellcheck >/dev/null; then shellcheck deploy/*.sh scripts/pre-commit; \
+	@if command -v shellcheck >/dev/null; then shellcheck deploy/*.sh .githooks/pre-commit; \
 	elif [ -n "$$CI" ]; then echo "shellcheck is missing"; exit 1; \
 	else echo "shellcheck not installed, skipping"; fi
 
@@ -62,9 +62,9 @@ build: cljs-release ## Build the uberjar at target/site.jar
 
 ci: fmt-check lint test build ## Everything CI runs
 
-hooks: ## Install the git pre-commit hook
-	ln -sf ../../scripts/pre-commit .git/hooks/pre-commit
-	@echo "pre-commit hook installed"
+hooks: ## Switch on the git hooks, once per clone
+	git config core.hooksPath .githooks
+	@echo "git hooks switched on"
 
 # --- Server (see "Deploying" in README.md). HOST is an SSH address. ----------
 
