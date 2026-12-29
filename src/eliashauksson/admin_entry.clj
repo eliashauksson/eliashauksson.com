@@ -77,7 +77,7 @@
 
 (defn- valid-slug? [s]
   ;; The length first: a very long match would overflow the stack.
-  (boolean (and (<= (count s) 300)
+  (boolean (and (<= (count s) entries/max-slug-chars)
                 (re-matches slug-regex s))))
 
 (defn- valid-date? [s]

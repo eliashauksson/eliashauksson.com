@@ -19,6 +19,7 @@ The skill `step` and its `checks.md` say how they are used: name the ones a step
 
 ## Kept in step by hand
 
+- Who counts as one client (an IPv4 address or an IPv6 /64): `request/rate-key` and the `map` in `deploy/nginx/limits.conf`.
 - Nginx's body and rate limits, the app's, and the login attempts in `deploy/check-live.sh`: see [server.md](server.md#rules-for-deploying).
 - The canonical address is `base-url` in `src/eliashauksson/site.clj` and the first name in `DOMAINS` at `make server-setup`.
 - A new environment variable goes into `config.clj` and the table in [architecture.md](architecture.md#environment-variables), and, if it is set by hand, into `.env.example` and `deploy/site.env.example`.

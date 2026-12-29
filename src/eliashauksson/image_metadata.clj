@@ -82,6 +82,8 @@
             value))))
     ;; Unreadable Exif is dropped like the rest.
     (catch IndexOutOfBoundsException _ nil)
+    ;; An offset too large for an array index.
+    (catch ArithmeticException _ nil)
     (catch clojure.lang.ExceptionInfo _ nil)))
 
 (defn- orientation-tiff

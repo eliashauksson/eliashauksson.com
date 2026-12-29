@@ -102,7 +102,7 @@ resources/translations/  UI strings (en.json, de.json); on the classpath, not se
 resources/content/<lang>/  page text in Markdown (about.md); on the classpath, not served
 resources/public/   static assets, served at /static/* (css/, images/, favicon.svg and .ico; js/ is build output, gitignored)
 .githooks/          git hook (branch guard, fmt-check + lint), switched on by `make hooks`
-tools/              Codex's review and writing scripts, the document check (python/), and the tests of these and of the hooks
+tools/              Codex's review and writing scripts, the document check (python/), the tests of these and of the hooks, and the test of Nginx's rate limits
 .claude/            settings, the branch guard and the stop hook (hooks/) and the workflow's skills
 docs/               architecture.md, conventions.md, server.md; plans/ has the plan of every step
 out/                trials, logs and review diffs, gitignored

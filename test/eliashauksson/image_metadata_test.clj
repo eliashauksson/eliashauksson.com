@@ -168,6 +168,10 @@
     (is (= (- (count clean) 8) (aget ^bytes clean 4)))
     (stripped= clean clean)))
 
+(deftest an-impossible-exif-offset-is-no-orientation
+  (is (nil? (metadata/orientation (content "II" [42 0] [0xFF 0xFF 0xFF 0xFF]))))
+  (is (nil? (metadata/orientation (content "MM" [0 42] [0xFF 0xFF 0xFF 0xFF])))))
+
 (deftest incomplete-images-are-refused
   (doseq [data [images/jpeg images/png images/gif images/webp]
           length [3 12 (quot (count data) 2) (dec (count data))]]
