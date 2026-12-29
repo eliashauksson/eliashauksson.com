@@ -1,6 +1,6 @@
 # Development workflow. `make help` lists targets.
 .DEFAULT_GOAL := help
-.PHONY: help deps totp-secret repl run watch test test-clj test-cljs lint lint-sh fmt fmt-check cljs-release build ci hooks clean \
+.PHONY: help deps totp-secret repl run watch test test-clj test-cljs test-nginx lint lint-sh fmt fmt-check cljs-release build ci hooks clean \
 	require-host server-setup deploy rollback push-content pull-content check-live
 
 SHADOW := npx shadow-cljs
@@ -30,7 +30,7 @@ watch: node_modules ## Rebuild the CLJS bundles on change (run alongside `make r
 run: cljs-release ## Run the site locally on :3000
 	clojure -M:run
 
-test: test-clj test-cljs ## Run all tests
+test: test-clj test-cljs test-nginx ## Run all tests
 
 test-clj: ## Run Clojure tests (kaocha); pass args via ARGS="--watch"
 	clojure -M:test $(ARGS)
@@ -38,6 +38,12 @@ test-clj: ## Run Clojure tests (kaocha); pass args via ARGS="--watch"
 test-cljs: node_modules ## Run ClojureScript tests on Node
 	$(SHADOW) compile test
 	node target/cljs-test/tests.js
+
+# CI must have Nginx; elsewhere it is skipped when not installed.
+test-nginx: ## Test Nginx's rate limits
+	@if PATH="$$PATH:/usr/sbin" command -v nginx >/dev/null; then tools/nginx-limits-test.sh; \
+	elif [ -n "$$CI" ]; then echo "nginx is missing"; exit 1; \
+	else echo "nginx not installed, skipping"; fi
 
 lint: lint-sh ## Lint with clj-kondo and shellcheck
 	clojure -M:lint

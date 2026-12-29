@@ -45,6 +45,14 @@ RestrictRealtime=yes
 LockPersonality=yes
 SystemCallArchitectures=native
 CapabilityBoundingSet=
+ProtectHostname=yes
+RemoveIPC=yes
+# Other users' processes stay out of sight.
+ProtectProc=invisible
+# What ordinary services need. Anything else fails as "not permitted", which Java
+# can handle, instead of killing the app.
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
 
 [Install]
 WantedBy=multi-user.target

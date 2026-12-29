@@ -136,6 +136,14 @@
       (is (= [#{:en :de} 2]
              (counting-parses #(entries/languages-with dir :projects "a")))))))
 
+(deftest overlong-slugs-are-not-looked-up
+  (let [longest (apply str (repeat 300 "a"))]
+    (with-files {"projects/en/a.md" (str "---\nslug: " longest "\n---")}
+      (fn [dir]
+        (is (= longest (:slug (entries/find-entry dir :projects :en longest))))
+        ;; Cleaning would drop the hyphen and find the entry.
+        (is (nil? (entries/find-entry dir :projects :en (str longest "-"))))))))
+
 (deftest unreadable-files-are-skipped
   (let [dir (.toFile (java.nio.file.Files/createTempDirectory
                       "entries" (make-array java.nio.file.attribute.FileAttribute 0)))

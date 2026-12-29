@@ -20,6 +20,12 @@
 (defn- warn [& message]
   (apply log/line "WARN" message))
 
+(def max-slug-chars
+  "The longest slug that is looked up, the same as the editor accepts.
+  `clean-slug` takes quadratic time on a long run of hyphens, and anyone can put
+  one in a URL."
+  300)
+
 (defn clean-slug
   "Reduces `s` to the lower-case URL form of a slug. May return \"\"."
   [s]
@@ -140,11 +146,12 @@
 (defn find-entry
   "The entry with `slug` in `lang`, else in the default language, else nil."
   [content-dir section lang slug]
-  (let [slug (clean-slug slug)]
-    (->> (distinct [lang i18n/default-lang])
-         (mapcat #(read-section content-dir section %))
-         (filter #(= slug (:slug %)))
-         first)))
+  (when (<= (count slug) max-slug-chars)
+    (let [slug (clean-slug slug)]
+      (->> (distinct [lang i18n/default-lang])
+           (mapcat #(read-section content-dir section %))
+           (filter #(= slug (:slug %)))
+           first))))
 
 (defn entry-languages
   "Every visible entry's slug in `section`, mapped to the set of languages that
