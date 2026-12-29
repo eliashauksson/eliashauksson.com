@@ -31,7 +31,7 @@ http {
     server {
         listen 127.0.0.1:$port;
         root $work/root;
-        location / { limit_req zone=site burst=40 nodelay; }
+        location / { limit_req zone=client_requests burst=40 nodelay; }
         location = /login { limit_req zone=login burst=5 nodelay; }
         location = /contact { limit_req zone=contact burst=3 nodelay; }
     }

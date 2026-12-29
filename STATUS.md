@@ -16,6 +16,7 @@ The rewrite from Flask is finished (steps 1 to 8), and so is step 9, what search
 ## Not yet checked
 
 - After the deploy of 2026-12-25: `check-live` over IPv6 (the server reaches its own IPv6 address), and an oversized save in the editor.
+- The hardening of 2026-12-29 on the server: it needs `make server-setup` as well as `make deploy`. Setup doesn't check `/health`, so then run `make check-live`, send a contact mail and upload an image, since the unit's new system call filter was never run under systemd.
 - Whether `cloud-init` fails at every restart of the server. On 2026-12-25 `cloud-init-main` and `cloud-init-network` failed, as the network card was renamed while they started. The network and the site worked all the same. After the next restart, look at `systemctl --failed` and at both addresses.
 - Whether `make watch` (shadow-cljs's dev server) is reachable from the network. Most of the advisories below are in it.
 - That the stop hook starts by itself at the end of a turn (workflow setup). It was only run by hand.
@@ -39,8 +40,9 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 
 ## Open questions
 
-From step 10, none of them urgent:
+From step 10 and the security check of 2026-12-29, none of them urgent:
 
 - A project page reads its entry's files twice (`entries/find-entry`, then `entries/languages-with`). With 60 entries, passing on the language already found would save a third of the reads.
+- Nothing checks the libraries for new advisories automatically (`docs/conventions.md`, Dependencies). A weekly CI job could.
 - An accepted upload has its metadata removed twice: in `admin_image/upload-error`, to see whether the image is complete, and in `admin_media_files/upload!`.
 - `entries/->entry` checks an entry's links with `markdown/safe-url?` but not its `cover_image`, which `views/projects.clj` checks. In one place it couldn't be forgotten by the next code that uses it.
