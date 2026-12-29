@@ -1,6 +1,6 @@
 # Conventions (later steps depend on these)
 
-The skill `step` and its `checks.md` say how they are used: name the ones a step touches in the first message, update them in check 7, tidy them in buffer steps. Rules that a test enforces should shrink to a pointer to that test; rules that belong to one piece of code should live in its header.
+The skill `step` says how they are used: a plan names the ones it touches, the finish updates them, buffer steps tidy them. Rules that a test enforces should shrink to a pointer to that test; rules that belong to one piece of code should live in its header.
 
 ## Code (`src/`, `test/`)
 
