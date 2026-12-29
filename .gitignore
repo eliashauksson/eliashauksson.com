@@ -22,6 +22,6 @@ content/.trash/
 .claude/settings.local.json
 .claude/worktrees/
 
-# Trials, logs and review diffs (development-workflow.md, section 3)
+# Trials, logs and review diffs
 out/
 __pycache__/

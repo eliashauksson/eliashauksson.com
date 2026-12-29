@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Stop hook: when no run has passed on this code yet, build and run the tests.
 #
-# - The executor subagent is still building: exit 0, the code is half-written.
 # - This code has passed, in this checkout or another worktree: exit 0 at once.
 # - Tests fail: exit 2 with the reason as JSON on stdout, so Claude is shown the
 #   failure and keeps working. Not on stderr alone: Claude Code takes "No such
@@ -94,11 +93,6 @@ if [ -n "$folder" ] && [ "$(common_dir "$folder")" = "$(common_dir .)" ]; then
 fi
 
 active=$(jq -r '.stop_hook_active // false' <<<"$input" 2>/dev/null)
-
-# background_tasks lists what is still running when Claude stops.
-if jq -e 'any(.background_tasks[]?; .agent_type == "executor")' <<<"$input" >/dev/null 2>&1; then
-    exit 0
-fi
 
 heavy=$HOME/.claude/tools/heavy.sh
 self=.claude/hooks/test-on-stop.sh
