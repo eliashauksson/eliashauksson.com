@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Tests who deploy/nginx/limits.conf counts as one client. A local Nginx uses the
 # real file, and takes each visitor's address from a header, so that one machine
-# can play many. Takes a few seconds.
+# can play many. It listens on a socket file, not a port, so that several runs
+# don't clash. Takes a few seconds.
 set -euo pipefail
 
 limits=$(cd "$(dirname "$0")/.." && pwd)/deploy/nginx/limits.conf
 PATH=$PATH:/usr/sbin
-port=${NGINX_TEST_PORT:-18080}
 work=$(mktemp -d)
 trap '[[ ! -s $work/pid ]] || kill "$(cat "$work/pid")"; rm -rf "$work"' EXIT
 failed=0
@@ -25,11 +25,11 @@ http {
     fastcgi_temp_path $work/fastcgi;
     uwsgi_temp_path $work/uwsgi;
     scgi_temp_path $work/scgi;
-    set_real_ip_from 127.0.0.1;
+    set_real_ip_from unix:;
     real_ip_header X-Test-Address;
     include $limits;
     server {
-        listen 127.0.0.1:$port;
+        listen unix:$work/socket;
         root $work/root;
         location / { limit_req zone=client_requests burst=40 nodelay; }
         location = /login { limit_req zone=login burst=5 nodelay; }
@@ -46,8 +46,8 @@ passed() {
   shift
   while read -r address; do
     echo "$address"
-  done | xargs -I{} -P 8 curl -s --noproxy 127.0.0.1 -o /dev/null -w '%{http_code}\n' \
-    --max-time 10 -H "X-Test-Address: {}" "$@" "http://127.0.0.1:$port$path" |
+  done | xargs -I{} -P 8 curl -s --unix-socket "$work/socket" --noproxy localhost -o /dev/null -w '%{http_code}\n' \
+    --max-time 10 -H "X-Test-Address: {}" "$@" "http://localhost$path" |
     awk '$1 == 000 { exit 1 } $1 != 429 { n++ } END { print n + 0 }'
 }
 
