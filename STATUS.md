@@ -4,7 +4,7 @@ Read this first after a break. Rewritten at the end of every step, and kept to a
 
 ## Where it stands
 
-No step is in progress. The hardening merged on 2026-12-29 is **not live yet**: it needs `make deploy` and `make server-setup` (see "Not yet checked"). Everything before it is live. The rewrite from Flask (steps 1 to 8), what search engines and link previews need (step 9) and a refactor (step 10) are finished. Commit `bce7a72`, with the new about page, was deployed on 2026-12-25. `readlink /opt/site/site.jar` on the server names the commit that runs.
+No step is in progress. The hardening merged on 2026-12-29 (`5d764a2`) is live: the user deployed it the same day and reported that `make check-live` passed. The rewrite from Flask (steps 1 to 8), what search engines and link previews need (step 9) and a refactor (step 10) are finished. Commit `bce7a72`, with the new about page, was deployed on 2026-12-25. `readlink /opt/site/site.jar` on the server names the commit that runs.
 
 ## Next action
 
@@ -13,7 +13,7 @@ No step is in progress. The hardening merged on 2026-12-29 is **not live yet**: 
 ## Not yet checked
 
 - After the deploy of 2026-12-25: `check-live` over IPv6 (the server reaches its own IPv6 address), and an oversized save in the editor.
-- The hardening of 2026-12-29 on the server: it needs `make server-setup` as well as `make deploy`. Setup doesn't check `/health`, so then run `make check-live`, send a contact mail and upload an image, since the unit's new system call filter was never run under systemd.
+- After the hardening of 2026-12-29: that a contact mail arrives and an image uploads under the unit's new system call filter. `check-live` tests neither, nor that an IPv6 /64 counts as one client.
 - Whether `cloud-init` fails at every restart of the server. On 2026-12-25 `cloud-init-main` and `cloud-init-network` failed, as the network card was renamed while they started. The network and the site worked all the same. After the next restart, look at `systemctl --failed` and at both addresses.
 - Whether `make watch` (shadow-cljs's dev server) is reachable from the network. Most of the advisories in `docs/known-limits.md` are in it.
 - That the stop hook starts by itself at the end of a turn (workflow setup). It was only run by hand.
